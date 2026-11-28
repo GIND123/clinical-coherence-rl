@@ -125,8 +125,8 @@ sft() {  # cfg seed
 # first (all but CCR seed 1 had finished when the amendment was made), then the two new arms, seed 0
 # of both before seed 1. The real-case pair (ccr_mcr, rlvr_mcr) moves to stage B, with whichever
 # design passes.
-H100_Q=(check@1 prep@2 train:ccr_acc_fid:0:50@4 gonogo:ccr_acc_fid:0@0.5 train:ccr_acc_fid:0@13 post:ccr_acc_fid:0@1.5
-        train:brier_only:0@16 post:brier_only:0@1 train:mech_team_lenient:0@3.5 post:mech_team_lenient:0@1
+H100_Q=(check@1 prep@2 train:ccr_acc_fid:0:50@4 gonogo:ccr_acc_fid:0@0.5 train:ccr_acc_fid:0@4 post:ccr_acc_fid:0@1.5
+        train:brier_only:0@4 post:brier_only:0@1 train:mech_team_lenient:0@2 post:mech_team_lenient:0@1
         train:mech_registered_strict:0@2.5 post:mech_registered_strict:0@1 train:ccr_acc_fid:1@5 post:ccr_acc_fid:1@1.5
         train:ccr_gated:0@5 post:ccr_gated:0@1 train:ccr_b025:0@5 post:ccr_b025:0@1
         train:ccr_gated:1@5 post:ccr_gated:1@1 train:ccr_b025:1@5 post:ccr_b025:1@1)

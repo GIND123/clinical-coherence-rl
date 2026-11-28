@@ -83,12 +83,20 @@ the fast path equals full recomputation, as tested.
 **Queue** (`scripts/lambda_stage_a.sh`, the coherence machine, now an A100 40 GB):
 - the registered CCR seed 1 finishes first;
 - then `ccr_gated` and `ccr_b025`, seed 0 of both before seed 1;
-- the real-case pair (`ccr_mcr`, `rlvr_mcr`) moves to stage B, to be trained with whichever design
-  passes D. Trained with the registered reward, it would most likely repeat the lock-in on cases
-  where the untrained model is at chance (top-1 0.107).
+- the real-case pair (`ccr_mcr`, `rlvr_mcr`) was to move to stage B, to be trained with whichever
+  design passes D.
 
-**Cost.** About $4–5 per 300-step run, so about $20 for the four runs. Stage A stays within the
-$100 Lambda budget, with an expected total of about $80.
+**Correction, same day, before any new arm started.** The running queue could not be switched in
+time. It finished every registered phase, including CCR seed 1 and the real-case pair under the
+registered reward, at about 13:45 UTC. Those runs are part of stage A as registered in
+Amendment 6. They were not analysed before the four new runs were queued, at 15:55 UTC. A
+real-case pair with the selected design remains a stage B item.
+
+**Cost.** About $4–5 per 300-step run, so about $20 for the four runs.
+- **Coherence machine.** Its budget guard is set to $56, measured from its queue start. About $31
+  had been spent before the new runs, including about 2 hours idle after the registered queue
+  finished.
+- **Lambda in total:** at most about $95 of the $100.
 
 ## D. Analysis, fixed now
 
