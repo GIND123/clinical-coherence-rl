@@ -151,12 +151,13 @@ def h2(ccr: pd.DataFrame, rlvr: pd.DataFrame, ds: str = "ddxplus", threshold: fl
 
 
 def noninferiority(new: pd.DataFrame, ref: pd.DataFrame, ds: str, col: str, margin: float, label: str,
-                   seed: int = 0) -> dict:
+                   seed: int = 0, level: float = 0.05) -> dict:
+    """One-sided lower bound at 1 - level (0.025 for each of the two Amendment 7 arms)."""
     rng = np.random.default_rng(seed)
     r, n = _paired(ref, new, ds, col)
     d = n - r
     bs = _boot(lambda i: d[i].mean(), len(d), rng)
-    lo = float(np.percentile(bs, 5))
+    lo = float(np.percentile(bs, 100 * level))
     return {"hypothesis": label, "dataset": ds, "metric": col, "n": len(d), "diff": float(d.mean()),
             "lo_one_sided_95": lo, "margin": -margin, "supported": lo > -margin}
 
@@ -369,6 +370,64 @@ def guard(ccr_paths: list[str], rlvr_paths: list[str], ccr_pc: pd.DataFrame, rlv
     return pd.DataFrame(rows)
 
 
+# ------------------------------------------------------------------ Amendment 7 (28 Nov 2026)
+A7_ARMS = ("ccr_gated", "ccr_b025")
+NUISANCE_AND_BASE = ("base", *NUISANCE)
+
+
+def amendment_7(P: dict, arms: dict, ws: Workspace | None = None) -> list[pd.DataFrame]:
+    """The two arms added after the seed-0 result (docs/amendment_7.md), each pooled over its seeds
+    against RLVR: (a) top-1 non-inferior to RLVR within 2 points, one-sided 97.5% (Bonferroni over
+    the two arms); (b) the three primary endpoints, Holm over all six (3 endpoints x 2 arms); (c) the
+    H2 guard. An arm "keeps accuracy and adds coherence" only if (a), all three of (b) and (c) hold
+    and every seed has the same sign on all three endpoints. Also reported: each arm against
+    Brier-only and against the registered method."""
+    out, prim = [], []
+    for arm in A7_ARMS:
+        if arm not in P:
+            continue
+        out.append(pd.DataFrame([noninferiority(P[arm], P["rlvr"], "ddxplus", "top1", 0.02,
+                                                f"A7 accuracy: {arm} vs rlvr", level=0.025)]))
+        pr = primary(P[arm], P["rlvr"], f"A7 {arm} vs rlvr")
+        prim.append(pr)
+        g = guard(arms[arm], arms["rlvr"], P[arm], P["rlvr"])
+        g["hypothesis"] = g["hypothesis"].str.replace("H2", f"A7 {arm}", regex=False)
+        out.append(g)
+        if len(arms[arm]) > 1 and len(arms["rlvr"]) > 1:
+            ss = seed_signs(arms[arm], arms["rlvr"], ws=ws)
+            out.append(pd.DataFrame([{"hypothesis": f"A7 seed signs {arm} vs rlvr",
+                                      **{f"consistent_{k}": v for k, v in ss.attrs.get("consistent", {}).items()}}]))
+        for ref in ("brier_only", "ccr_acc_fid"):
+            if ref in P:
+                out.append(primary(P[arm], P[ref], f"A7 {arm} vs {ref} (secondary)"))
+    if prim:
+        allp = pd.concat(prim, ignore_index=True)
+        allp["p_holm"] = holm(allp["p_one_sided"].fillna(1.0).tolist())
+        allp["supported"] = allp["p_holm"] < 0.05
+        out.insert(0, allp)
+    return out
+
+
+def majority_lockin(arm_parquet: str, base_parquet: str, ds: str = "ddxplus") -> pd.DataFrame:
+    """Mechanism (docs/amendment_7.md): accuracy of an arm on the cases where the untrained model's
+    majority answer over the base and meaning-preserving renderings is right, and where it is wrong,
+    and how often the arm repeats that majority answer when it is wrong."""
+    b = pd.read_parquet(base_parquet)
+    b = b[(b["dataset"] == ds) & b["transform"].isin(NUISANCE_AND_BASE) & b["dx"].notna()]
+    maj = b.groupby("case_id")["dx"].agg(lambda s: s.value_counts().index[0])
+    gold = b.groupby("case_id")["gold"].first()
+    right = maj == gold
+    r = pd.read_parquet(arm_parquet)
+    r = r[(r["dataset"] == ds) & (r["transform"] == "base")].set_index("case_id").reindex(maj.index)
+    ok = r["dx"] == r["gold"]
+    same = r["dx"] == maj
+    return pd.DataFrame([{"hypothesis": "majority lock-in (mechanism)", "dataset": ds, "arm": Path(arm_parquet).stem,
+                          "n": int(len(maj)), "base_majority_right": float(right.mean()),
+                          "acc_if_majority_right": float(ok[right].mean()),
+                          "acc_if_majority_wrong": float(ok[~right].mean()),
+                          "repeats_wrong_majority": float(same[~right].mean())}])
+
+
 # ------------------------------------------------------------------ driver
 def _arm_files(d: Path, arm: str) -> list[str]:
     return sorted(str(p) for p in d.glob(f"{arm}_s*.parquet") if re.fullmatch(rf"{re.escape(arm)}_s\d+", p.stem))
@@ -380,7 +439,7 @@ def run(eval_dir: str, panel_parquet: str | None = None, ws: Workspace | None = 
     d = Path(eval_dir)
     out = []
     arms = {a: _arm_files(d, a) for a in ("ccr_acc_fid", "rlvr", "labelfree_mcr", "qwen3_8b_ccr_acc_fid",
-                                          "brier_only", "bct", "sft_selfcons")}
+                                          "brier_only", "bct", "sft_selfcons", *A7_ARMS)}
     P = {a: pooled(f, ws=ws) for a, f in arms.items() if f}
     base4 = per_case(str(d / "base4b.parquet"), ws=ws) if (d / "base4b.parquet").exists() else None
     if "ccr_acc_fid" in P and "rlvr" in P:
@@ -408,6 +467,12 @@ def run(eval_dir: str, panel_parquet: str | None = None, ws: Workspace | None = 
         for arm in P:
             out.append(pd.DataFrame([{"hypothesis": "Brier decomposition (secondary)", "arm": arm,
                                       **brier_decomposition(P[arm])}]))
+    if "rlvr" in P:
+        out += amendment_7(P, arms, ws)
+    if base4 is not None:
+        lock = pd.concat([majority_lockin(str(d / f"{Path(f).stem}.parquet"), str(d / "base4b.parquet"), ds)
+                          for a in P for f in arms[a] for ds in ("ddxplus", "medcase")], ignore_index=True)
+        out.append(lock)
     gb = d / "general_base4b.parquet"
     if gb.exists():
         from ccrl.train.general import noninferior

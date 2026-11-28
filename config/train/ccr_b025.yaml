@@ -1,0 +1,7 @@
+# Amendment 7 (28 Nov 2026, docs/amendment_7.md): the method with a quarter of the coherence weight
+# (beta = 0.25; alpha = 1, gamma = 0.5, team credit, strict readout unchanged). With beta < alpha / 2
+# a correct rollout out-earns a wrong majority even when it costs the whole coherence term and its
+# partners' (docs/amendment_7.md). Together with Brier-only (beta = 0) and ccr_acc_fid (beta = 1) it
+# traces the accuracy-coherence trade-off of the additive reward.
+base: base.yaml
+reward: {beta: 0.25}

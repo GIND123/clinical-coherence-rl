@@ -30,6 +30,7 @@ Terms (JS = Jensen-Shannon, base 2; q-bar = leave-one-out mean posterior):
              numerically stable at the 0.5% output resolution (dividing by tiny likelihoods is not).
   R_acc_i  = 1 - ||q_i - e_y||^2 / 2                              (bounded proper; needs the label)
   R_i      = alpha R_acc + beta R_coh + gamma R_fid ; invalid output -> R_i = 0
+  Amendment 7 (coh_gate="correct"): R_coh_i is multiplied by 1[argmax q_i = y]
 
 Correction to the plan (recorded in docs/theory.md, "Correction 1"): the
 sensitivity term subtracts the rollout's own noise floor. Without it a
@@ -72,6 +73,11 @@ class RewardConfig:
     use_invariance: bool = True  # ablation switches
     use_sensitivity: bool = True
     use_m_gate: bool = True
+    # Amendment 7 (28 Nov 2026): "correct" -> a rollout earns coherence only if its top answer is
+    # the label, R_coh_i *= 1[argmax q_i = y]. Under the additive reward a correct rollout that
+    # disagrees with a wrong majority loses coherence, so with beta >= alpha it can earn no more
+    # than the majority (docs/amendment_7.md); with the gate it always earns more. Needs the label.
+    coh_gate: str = "none"
 
 
 @dataclass
@@ -174,7 +180,9 @@ def group_rewards(g: PatientGroup, M: float, cfg: RewardConfig, K: int, gate_S: 
     I = np.concatenate([Ix, Ip, Im])
     S = np.concatenate([Sx, Sp, Sm])
     valid = np.concatenate([vx, vp, vm])
-    Iu = I if cfg.use_invariance else np.ones_like(I)
+    Q = np.concatenate([Qx, Qp, Qm])
+    cgate = correctness_gate(Q, g.gold, cfg)
+    Iu = (I if cfg.use_invariance else np.ones_like(I)) * cgate
     if not cfg.use_sensitivity:
         coh = Iu * gate
     elif cfg.sensitivity == "batch":
@@ -183,7 +191,6 @@ def group_rewards(g: PatientGroup, M: float, cfg: RewardConfig, K: int, gate_S: 
     else:
         coh = Iu * (np.sqrt(S) if cfg.sqrt_S else S) * gate
 
-    Q = np.concatenate([Qx, Qp, Qm])
     acc = np.zeros(len(Q))
     if g.gold is not None:
         e = np.zeros(K)
@@ -221,8 +228,20 @@ def group_rewards(g: PatientGroup, M: float, cfg: RewardConfig, K: int, gate_S: 
     total = cfg.alpha * acc + cfg.beta * coh + cfg.gamma * fid
     total = np.where(valid, total, 0.0)
     return GroupRewards(total=total, coh=np.where(valid, coh, 0.0), acc=acc, fid=fid, I=I, S=S, valid=valid,
-                        terms={"M": M, "gate": gate, "gate_S": gate_S,
+                        terms={"M": M, "gate": gate, "gate_S": gate_S, "cgate": cgate,
                                "excess_full": np.concatenate(excess[:2]) if excess else np.zeros(0)})
+
+
+def correctness_gate(Q: np.ndarray, gold: int | None, cfg: RewardConfig) -> np.ndarray:
+    """Per-rollout multiplier of the coherence term: 1 everywhere (registered), or 1[argmax = label]
+    (Amendment 7, coh_gate="correct")."""
+    if cfg.coh_gate == "none":
+        return np.ones(len(Q))
+    if cfg.coh_gate != "correct":
+        raise ValueError(f"unknown coh_gate {cfg.coh_gate!r}")
+    if gold is None:
+        raise ValueError("coh_gate='correct' needs the label")
+    return (Q.argmax(1) == gold).astype(float) if len(Q) else np.zeros(0)
 
 
 def batch_rewards(groups: list[PatientGroup], cfg: RewardConfig, K: int) -> tuple[list[GroupRewards], float]:
@@ -280,7 +299,7 @@ def _group_parts(gr: GroupRewards, cfg: RewardConfig) -> tuple[float, float, flo
     Returns (A, C, sum of full-evidence excess, number of full-evidence rollouts)."""
     v = gr.valid
     A = float(np.sum(np.where(v, cfg.alpha * gr.acc + cfg.gamma * gr.fid, 0.0)))
-    Iu = gr.I if cfg.use_invariance else np.ones_like(gr.I)
+    Iu = (gr.I if cfg.use_invariance else np.ones_like(gr.I)) * gr.terms["cgate"]
     if cfg.use_sensitivity and cfg.sensitivity != "batch":
         Iu = Iu * (np.sqrt(gr.S) if cfg.sqrt_S else gr.S)
     C = float(cfg.beta * np.sum(np.where(v, Iu, 0.0)))

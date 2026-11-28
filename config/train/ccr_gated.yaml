@@ -1,0 +1,6 @@
+# Amendment 7 (28 Nov 2026, docs/amendment_7.md): the method with correctness-gated coherence.
+# Same as ccr_acc_fid (alpha = beta = 1, gamma = 0.5, team credit, strict readout), except that a
+# rollout earns the coherence term only if its top answer is the label. Decided after the seed-0
+# result of ccr_acc_fid (coherence halved, top-1 accuracy 25 points below RLVR).
+base: base.yaml
+reward: {coh_gate: correct}
