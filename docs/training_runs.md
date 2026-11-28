@@ -164,3 +164,92 @@ A100 40 GB.
 - the process check matched its own SSH command line;
 - the GPU check retried inside its exception handler, so the failed pass was never freed;
 - a machine unreachable for 30 minutes is now terminated, so it stops billing.
+
+### Stage A registered results (28 Nov 2026)
+
+Every registered stage A arm has run. Analysis: `ccrl train hypotheses`. Evaluations are in
+`E:\ccrl-data\lambda_runs\stage_a_eval` (outside the repo).
+- **No run was stopped** by the collapse safeguard.
+- **Go/no-go at step 50 of CCR seed 0 passed:** sum-to-100 compliance 0.97, pilot flip rate
+  0.25 → 0.13. Pilot answer entropy fell to about 0: answers were already one-hot.
+
+**DDXPlus confirmatory set** (300 cases, temperature 0.7):
+
+| arm | top-1 | Brier | total incoherence | flip rate | normalised incoherence | selectivity | answer entropy | distinct top-1 |
+|---|---|---|---|---|---|---|---|---|
+| untrained | 0.327 | 1.040 | 0.270 | 0.318 | 0.354 | 1.10 | 1.54 | 40 |
+| RLVR s0 / s1 | 0.643 / 0.623 | 0.695 / 0.753 | 0.126 / 0.112 | 0.126 / 0.112 | 0.129 / 0.116 | 1.28 / 1.63 | 0.01 / 0.00 | 45 / 38 |
+| Brier-only | 0.627 | 0.747 | 0.132 | 0.132 | 0.137 | 1.21 | 0.00 | 40 |
+| CCR s0 / s1 | 0.390 / 0.377 | 1.220 / 1.247 | 0.059 / 0.070 | 0.059 / 0.070 | 0.064 / 0.075 | 2.41 / 2.10 | 0.00 | 23 / 26 |
+| cell A: team credit, lenient readout (60 steps) | 0.320 | 0.967 | 0.171 | 0.277 | 0.256 | 1.09 | 1.76 | 39 |
+| cell B: registered credit, strict readout (60 steps) | 0.433 | 1.133 | 0.154 | 0.154 | 0.164 | 1.27 | 0.00 | 33 |
+| BCT | 0.350 | 1.025 | 0.348 | 0.372 | 0.436 | 1.10 | 1.39 | 33 |
+| self-consistency SFT | 0.327 | 0.884 | 0.145 | 0.314 | 0.249 | 1.21 | 2.27 | 31 |
+| CCR trained on real cases | 0.233 | 1.487 | 0.203 | 0.217 | 0.232 | 1.08 | 0.05 | 26 |
+| RLVR trained on real cases | 0.227 | 1.448 | 0.149 | 0.222 | 0.227 | 1.21 | 0.22 | 13 |
+
+**MedCaseReasoning** (300 published cases):
+
+| arm | top-1 | total incoherence | flip rate |
+|---|---|---|---|
+| untrained | 0.107 | 0.092 | 0.245 |
+| RLVR s0 / s1 | 0.167 / 0.150 | 0.201 / 0.220 | 0.201 / 0.220 |
+| Brier-only | 0.173 | 0.205 | 0.205 |
+| CCR s0 / s1 | 0.127 / 0.100 | 0.171 / 0.185 | 0.171 / 0.185 |
+| CCR trained on real cases | 0.137 | 0.099 | 0.099 |
+| RLVR trained on real cases | **0.377** | 0.110 | 0.110 |
+
+**Registered hypotheses** (CCR against RLVR, both seeds pooled):
+
+- **H2:** total incoherence is 46% lower (95% CI 34–57%). Against the registered 25% threshold,
+  with Holm over the four families:
+  - supported for order (p_holm 0.002) and irrelevant cues (0.005);
+  - not supported for duplication or paraphrase (0.171 each).
+- **H2 guard (Amendment 5):** holds. M is 0.49 against m0 0.459. The Amendment 4 rule (M at least
+  90% of RLVR's 0.62) fails.
+- **H3:** fails. Top-1 is −25.0 points, with a one-sided 95% bound of −28.5 against a margin
+  of −2.
+- **H4:** the incoherence reduction transfers to held-out pathologies and to MedCaseReasoning.
+- **H7:** not supported.
+- **General capability (non-inferiority within 1.5 points of the untrained model):**
+  - GSM8K passes for every arm except CCR seed 1 and BCT;
+  - MMLU-Pro fails for both RL arms (about −1.3 to −2.5 points; bounds below −1.5);
+  - MMLU-Pro passes for Brier-only, BCT and self-consistency SFT.
+
+**Primary endpoints:**
+- CCR is better than RLVR, Brier-only, BCT, self-consistency SFT and the untrained model on all
+  three endpoints (Holm p ≤ 0.001 each).
+- Both seeds have the same sign against RLVR on all three.
+
+**Mechanism: majority lock-in** (`hypotheses.majority_lockin`). On the 67% of DDXPlus cases where
+the untrained model's majority answer is wrong, CCR is right on 18% (s0) and 20% (s1). RLVR is
+right on 57% and 48%, and Brier-only on 50%. Where the majority is right, every arm scores
+0.80–0.92. See [amendment_7.md](amendment_7.md) §B.
+
+**Audit predictions** (claim C7, [audit_predictions.md](audit_predictions.md)) against what happened:
+
+| arm | predicted | observed |
+|---|---|---|
+| RLVR | no collapse | no collapse |
+| CCR | no collapse; presentation divergence about equal to RLVR's | no collapse; divergence about half of RLVR's, with accuracy lost to lock-in |
+| Brier-only | stopped early (about step 23) | not stopped; behaves like RLVR |
+| cell A (team credit, lenient readout) | no collapse | filler answers: 9% sum to 100 at step 60, M 0.41 < m0 (60 steps, safeguard not fired) |
+| cell B (registered credit, strict readout) | stopped early (about step 24) | not stopped; no hedging |
+
+Four of the five predictions for the mechanism arms and the method are wrong. The data point to
+the readout, not the credit, as what prevents the filler collapse. The audit's simulator
+models neither majority lock-in nor the one-hot policies seen here.
+
+**Cost and hardware.**
+
+| machine | cost |
+|---|---|
+| H100 SXM5 (lost) | about $7.50 |
+| A100 #1 (RLVR s0 and s1, BCT, self-consistency SFT) | $13.10 |
+| A100 #2 (coherence queue) | $31 until 15:53 UTC, including about 2 h idle after its queue finished |
+
+The orchestrator for A100 #2 did not act on DONE; it was stopped by hand before it could terminate
+the machine.
+
+**Next:** the Amendment 7 arms (`ccr_gated`, `ccr_b025`, seeds 0 and 1) on A100 #2 from
+15:53 UTC.
