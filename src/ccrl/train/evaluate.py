@@ -60,7 +60,9 @@ def evaluate_local(model_name: str, name: str, adapter: str | None = None, item_
                 keep.append(items[i]["case_id"])
         keep = keep[:limit_cases]
         ids = [i for i in ids if items[i]["case_id"] in keep]
-    tok = AutoTokenizer.from_pretrained(adapter or model_name)
+    # adapters fetched from the Hugging Face repo hold weights only; LoRA leaves the tokenizer unchanged
+    has_tok = adapter is not None and (Path(adapter) / "tokenizer_config.json").is_file()
+    tok = AutoTokenizer.from_pretrained(adapter if has_tok else model_name)
     if tok.pad_token_id is None:
         tok.pad_token = tok.eos_token
     kw = chat_kwargs if chat_kwargs is not None else {"enable_thinking": False}

@@ -25,10 +25,11 @@ dest="${DEST_ROOT:-/e/ccrl-data/lambda_runs}/stage_a_${machine}"
 mkdir -p "$dest"
 ssh_() { ssh -i "$key" -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 "ubuntu@$ip" "$@"; }
 # interim pulls: logs, evaluations and configs only (no weights); the final pull adds the adapters
+# runs/hf_adapters: stage A adapters fetched from the public repo (Amendment 9), never copied back
 pull() { ssh_ "cd ~/clinical-coherence-rl && tar czf - --exclude='*.safetensors' --exclude='*.pt' \
-               --exclude='runs/train/*/rollout_adapter' runs" | tar xzf - -C "$dest" || true; }
+               --exclude='runs/train/*/rollout_adapter' --exclude='runs/hf_adapters' runs" | tar xzf - -C "$dest" || true; }
 pull_full() { ssh_ "cd ~/clinical-coherence-rl && tar czf - --exclude='*.pt' \
-                    --exclude='runs/train/*/rollout_adapter' runs" | tar xzf - -C "$dest" || true; }
+                    --exclude='runs/train/*/rollout_adapter' --exclude='runs/hf_adapters' runs" | tar xzf - -C "$dest" || true; }
 env_vars="PRICE_H=$price BUDGET_USD=$budget"
 [ "$machine" = a100 ] && env_vars="$env_vars GPU_MEM=0.45 VLLM_SLEEP=1 NO_SHARED=1"
 env_vars="$env_vars ${EXTRA_ENV:-}"       # e.g. EXTRA_ENV="GPU_MEM=0.45 VLLM_SLEEP=1 CHECK_MEM=0.8" on a 40 GB card

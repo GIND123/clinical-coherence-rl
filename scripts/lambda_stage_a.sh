@@ -46,6 +46,17 @@ ev() { [ -f "runs/local_eval/$2.parquet" ] || ccrl train eval --backend vllm --m
 gen() { [ -f "runs/local_eval/general_$2.parquet" ] || ccrl train general --model "$M" --name "$2" ${1:+--adapter "$1"} \
           ${GPU_MEM:+--gpu-mem "$GPU_MEM"}; }
 fresh() { [ -f artifacts/frozen/fresh/items/sets.json ] && ev "$1" "$2_fresh" --set fresh || true; }
+ext() { ev "$1" "$2_ext" --set panel_ext; }      # the 300 DDXPlus replication cases (Amendment 9)
+HF_REPO=GOVINDFROM/coherence-reward-qwen3-4b-lora
+fetch() {  # stage A adapters, weights only, from the public repo: no token on this shared machine
+  python - <<'PY'
+from huggingface_hub import snapshot_download
+snapshot_download("GOVINDFROM/coherence-reward-qwen3-4b-lora", local_dir="runs/hf_adapters",
+                  allow_patterns=["*/final/adapter_config.json", "*/final/adapter_model.safetensors"])
+PY
+  ls runs/hf_adapters
+}
+adapter_of() { [ "$1" = base4b ] && echo "" || echo "runs/hf_adapters/$1/final"; }   # run name -> adapter dir
 
 check() {
   [ -f runs/env/shared_check.json ] && return 0
@@ -105,6 +116,7 @@ post() {  # cfg seed
   ev "$a" "${cfg}_s${seed}_t0" --temperature 0
   gen "$a" "${cfg}_s${seed}"
   fresh "$a" "${cfg}_s${seed}"
+  [ "${EXT:-0}" = 1 ] && ext "$a" "${cfg}_s${seed}"
   if [ "${MILESTONES:-0}" = 1 ]; then
     for ck in runs/train/${cfg}_s${seed}/checkpoints/step_*; do
       [ -d "$ck" ] && ev "$ck" "${cfg}_s${seed}_$(basename "$ck" | tr -d _)_pilot" --set pilot
@@ -131,11 +143,23 @@ H100_Q=(check@1 prep@2 train:ccr_acc_fid:0:50@4 gonogo:ccr_acc_fid:0@0.5 train:c
         train:ccr_gated:0@5 post:ccr_gated:0@1 train:ccr_b025:0@5 post:ccr_b025:0@1
         train:ccr_gated:1@5 post:ccr_gated:1@1 train:ccr_b025:1@5 post:ccr_b025:1@1)
 A100_Q=(train:rlvr:0@6 post:rlvr:0@1 sft:bct:0@2 sft:sft_selfcons:0@2.5 train:rlvr:1@6 post:rlvr:1@1)
+# Amendment 9 (29 Nov 2026, docs/amendment_9.md), one A100 40 GB, $20 in all: (1) every stage A model on the
+# post-freeze real cases and the DDXPlus-trained ones on the 300 replication cases; (2) the beta sweep,
+# seed 0 of beta 0.5 and 0.75, then seed 1 of beta 0.5 if the budget allows. evalfresh/evalext:<run>
+A9_FRESH=(base4b rlvr_s0 rlvr_s1 ccr_acc_fid_s0 ccr_acc_fid_s1 ccr_gated_s0 ccr_gated_s1 ccr_b025_s0 ccr_b025_s1
+          brier_only_s0 mech_team_lenient_s0 mech_registered_strict_s0 bct_s0 sft_selfcons_s0 rlvr_mcr_s0 ccr_mcr_s0)
+A9_EXT=(base4b rlvr_s0 rlvr_s1 ccr_acc_fid_s0 ccr_acc_fid_s1 ccr_gated_s0 ccr_gated_s1 ccr_b025_s0 ccr_b025_s1
+        brier_only_s0)
+A9_Q=(fetch@0.3 $(for r in "${A9_FRESH[@]}"; do echo "evalfresh:$r@0.1"; done)
+      $(for r in "${A9_EXT[@]}"; do echo "evalext:$r@0.15"; done)
+      train:ccr_b050:0@5 post:ccr_b050:0@1 train:ccr_b075:0@5 post:ccr_b075:0@1
+      train:ccr_b050:1@5 post:ccr_b050:1@1)
 
 phases=("$@")
 case "${phases[0]:-}" in
   h100) phases=("${H100_Q[@]}") ;;
   a100) phases=("${A100_Q[@]}") ;;
+  a9) phases=("${A9_Q[@]}"); export EXT=1 ;;
 esac
 for entry in "${phases[@]}"; do
   ph=${entry%@*}
@@ -151,6 +175,9 @@ for entry in "${phases[@]}"; do
     gonogo) gonogo "$a1" "$a2" ;;
     post) if [ "$a1" = ccr_acc_fid ]; then MILESTONES=1 post "$a1" "$a2"; else post "$a1" "$a2"; fi ;;
     sft) sft "$a1" "$a2" ;;
+    fetch) fetch ;;
+    evalfresh) ev "$(adapter_of "$a1")" "${a1}_fresh" --set fresh ;;      # a failure stops the queue
+    evalext) ext "$(adapter_of "$a1")" "$a1" ;;
     *) echo "unknown phase $ph"; exit 2 ;;
   esac
 done

@@ -113,3 +113,18 @@ def test_amendment_7_configs():
     assert (b.alpha, b.beta, b.gamma) == (1.0, 0.25, 0.5)
     for r in (g, b):
         assert (r.tau_I, r.delta_S, r.m0, r.acc_mode) == (m.tau_I, m.delta_S, m.m0, m.acc_mode)
+
+
+def test_amendment_9_beta_sweep_configs():
+    """beta 0.5 and 0.75 (docs/amendment_9.md): only beta differs from the registered method."""
+    from ccrl.train.grpo import load_config, reward_config
+    m_cfg = load_config("config/train/ccr_acc_fid.yaml")
+    m = reward_config(m_cfg)
+    for name, beta in (("ccr_b050", 0.5), ("ccr_b075", 0.75)):
+        c = load_config(f"config/train/{name}.yaml")
+        r = reward_config(c)
+        assert (r.alpha, r.beta, r.gamma, r.coh_gate) == (1.0, beta, 0.5, "none")
+        assert (r.tau_I, r.delta_S, r.m0, r.acc_mode, r.sensitivity) == (m.tau_I, m.delta_S, m.m0, m.acc_mode,
+                                                                          m.sensitivity)
+        rest = lambda d: {k: v for k, v in d.items() if k not in ("reward", "name")}
+        assert rest(c) == rest(m_cfg)
