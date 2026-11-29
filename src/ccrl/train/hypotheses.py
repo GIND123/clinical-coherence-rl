@@ -428,6 +428,107 @@ def majority_lockin(arm_parquet: str, base_parquet: str, ds: str = "ddxplus") ->
                           "repeats_wrong_majority": float(same[~right].mean())}])
 
 
+# ------------------------------------------------------------------ Amendment 9 (29 Nov 2026)
+BETA = {"brier_only": 0.0, "ccr_b025": 0.25, "ccr_b050": 0.5, "ccr_b075": 0.75, "ccr_acc_fid": 1.0}
+A9_DDX = ("rlvr", "ccr_acc_fid", "ccr_gated", "ccr_b025", "brier_only", "ccr_b050", "ccr_b075")
+
+
+def _files(d: Path, arm: str, suffix: str = "") -> list[str]:
+    pat = re.compile(rf"{re.escape(arm)}_s\d+{re.escape(suffix)}")
+    return sorted(str(p) for p in d.glob(f"{arm}_s*{suffix}.parquet") if pat.fullmatch(p.stem))
+
+
+def _ddx_tests(P: dict, arms: dict, tag: str, ws: Workspace | None) -> list[pd.DataFrame]:
+    """Registered H2, guard and H3 for CCR, and the Amendment 7 tests, on whichever DDXPlus cases P holds."""
+    out = []
+    if "ccr_acc_fid" in P and "rlvr" in P:
+        out.append(h2(P["ccr_acc_fid"], P["rlvr"]))
+        out.append(guard(arms["ccr_acc_fid"], arms["rlvr"], P["ccr_acc_fid"], P["rlvr"]))
+        out.append(pd.DataFrame([noninferiority(P["ccr_acc_fid"], P["rlvr"], "ddxplus", "top1", 0.02, "H3")]))
+        out.append(primary(P["ccr_acc_fid"], P["rlvr"], "CCR vs rlvr"))
+    if "rlvr" in P:
+        out += amendment_7(P, arms, ws)
+        for arm in ("ccr_b050", "ccr_b075"):
+            if arm in P:
+                out.append(pd.DataFrame([noninferiority(P[arm], P["rlvr"], "ddxplus", "top1", 0.02,
+                                                        f"A9 accuracy: {arm} vs rlvr")]))
+                out.append(primary(P[arm], P["rlvr"], f"A9 {arm} vs rlvr"))
+    for df in out:
+        df.insert(0, "cases", tag)
+    return out
+
+
+def sweep(P: dict, tag: str) -> pd.DataFrame:
+    """The additive reward's trade-off: top-1 and the primary endpoints for every beta."""
+    rows = []
+    for arm, b in BETA.items():
+        if arm in P:
+            x = P[arm][P[arm]["dataset"] == "ddxplus"]
+            rows.append({"cases": tag, "hypothesis": "A9 sweep", "arm": arm, "beta": b, "n": len(x),
+                         "top1": float(x["top1"].mean()), **endpoint_values(P[arm])})
+    if "rlvr" in P:
+        x = P["rlvr"][P["rlvr"]["dataset"] == "ddxplus"]
+        rows.append({"cases": tag, "hypothesis": "A9 sweep", "arm": "rlvr", "beta": np.nan, "n": len(x),
+                     "top1": float(x["top1"].mean()), **endpoint_values(P["rlvr"])})
+    return pd.DataFrame(rows)
+
+
+def amendment_9(eval_dir: str, ws: Workspace | None = None) -> pd.DataFrame:
+    """docs/amendment_9.md: (A) the stage A models on the post-freeze cases (`<run>_fresh`) and on
+    the 300 DDXPlus replication cases (`<run>_ext`), the latter alone and pooled with the
+    confirmatory 300; (B) the coherence-weight sweep. Descriptive; the registered n = 300 results
+    stay primary."""
+    ws = ws or Workspace(False)
+    d = Path(eval_dir)
+    out: list[pd.DataFrame] = []
+    conf = {a: _files(d, a) for a in A9_DDX}
+    ext = {a: _files(d, a, "_ext") for a in A9_DDX}
+    Pc = {a: pooled(f, ws=ws) for a, f in conf.items() if f}
+    Pe = {a: pooled(f, ws=ws) for a, f in ext.items() if f}
+    out += _ddx_tests(Pe, ext, "panel_ext", ws)
+    both = {a: [*conf[a], *ext[a]] for a in A9_DDX if conf[a] and ext[a]}
+    Pb = {a: pd.concat([Pc[a][Pc[a]["dataset"] == "ddxplus"], Pe[a]], ignore_index=True) for a in both}
+    # the guard reads M per evaluation file; the pooled 600-case guard averages both sets' files
+    out += _ddx_tests(Pb, both, "confirmatory + panel_ext", ws)
+    for P, tag in ((Pc, "confirmatory"), (Pe, "panel_ext"), (Pb, "confirmatory + panel_ext")):
+        if P:
+            out.append(sweep(P, tag))
+    base_c, base_e = d / "base4b.parquet", d / "base4b_ext.parquet"
+    lock = []
+    for arm in A9_DDX:
+        for f in conf[arm]:
+            if base_c.exists():
+                lock.append(majority_lockin(f, str(base_c)).assign(cases="confirmatory"))
+        for f in ext[arm]:
+            if base_e.exists():
+                lock.append(majority_lockin(f, str(base_e)).assign(cases="panel_ext"))
+    if lock:
+        out.append(pd.concat(lock, ignore_index=True))
+    # (A1) post-freeze real cases
+    fb = d / "base4b_fresh.parquet"
+    F = {a: pooled(f, ws=ws) for a in ("rlvr", "ccr_acc_fid", "rlvr_mcr", "ccr_mcr")
+         if (f := _files(d, a, "_fresh"))}
+    if fb.exists():
+        base_f = per_case(str(fb), ws=ws)
+        if "rlvr_mcr" in F:
+            out.append(pd.DataFrame([noninferiority(F["rlvr_mcr"], base_f, "medcase", "top1", 0.0,
+                                                    "A9 fresh: rlvr_mcr vs base (lower bound > 0)")]))
+        for arm, f in F.items():
+            x = f[f["dataset"] == "medcase"]
+            out.append(pd.DataFrame([{"hypothesis": "A9 fresh: arm values", "arm": arm, "n": len(x),
+                                      "top1": float(x["top1"].mean()), **endpoint_values(f, "medcase")}]))
+        x = base_f[base_f["dataset"] == "medcase"]
+        out.append(pd.DataFrame([{"hypothesis": "A9 fresh: arm values", "arm": "base4b", "n": len(x),
+                                  "top1": float(x["top1"].mean()), **endpoint_values(base_f, "medcase")}]))
+    if "ccr_mcr" in F and "rlvr_mcr" in F:
+        out.append(pd.DataFrame([noninferiority(F["ccr_mcr"], F["rlvr_mcr"], "medcase", "top1", 0.0,
+                                                "A9 fresh: ccr_mcr vs rlvr_mcr top-1")]))
+        out.append(primary(F["ccr_mcr"], F["rlvr_mcr"], "A9 fresh: ccr_mcr vs rlvr_mcr", ds="medcase"))
+    if "ccr_acc_fid" in F and "rlvr" in F:
+        out.append(primary(F["ccr_acc_fid"], F["rlvr"], "A9 fresh: CCR vs RLVR (DDXPlus-trained)", ds="medcase"))
+    return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
+
+
 # ------------------------------------------------------------------ driver
 def _arm_files(d: Path, arm: str) -> list[str]:
     return sorted(str(p) for p in d.glob(f"{arm}_s*.parquet") if re.fullmatch(rf"{re.escape(arm)}_s\d+", p.stem))

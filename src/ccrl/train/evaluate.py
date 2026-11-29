@@ -22,7 +22,6 @@ from ccrl.analysis.estimands import analyze
 from ccrl.analysis.stats import paired_bootstrap_diff, paired_noninferiority
 from ccrl.panel import items as I
 from ccrl.prompts.parse import parse_posterior
-from ccrl.util import read_jsonl
 from ccrl.workspace import Workspace
 
 
@@ -137,8 +136,7 @@ def estimands_for(parquet: str, ws: Workspace | None = None, model: str | None =
                   job: str | None = None) -> dict[str, pd.DataFrame]:
     ws = ws or Workspace(False)
     post = load_posteriors(parquet, model, job)
-    ci = {r["case_id"]: r for r in read_jsonl(ws.items_dir / "case_index.jsonl")}
-    return analyze(post, I.load_items(ws), ci)
+    return analyze(post, I.load_items(ws), I.load_case_index(ws))      # includes the Amendment 3 cases
 
 
 def compare(ref: str, new: str, margin_top1: float = 0.02, ws: Workspace | None = None,

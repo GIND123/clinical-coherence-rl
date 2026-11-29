@@ -49,6 +49,8 @@ def add_parser(sub) -> None:
     s = t.add_parser("hypotheses", help="the registered confirmatory tests H2-H7 over all evaluated arms")
     s.add_argument("--dir", default="runs/local_eval")
     s.add_argument("--panel", default=None, help="panel export posteriors.parquet (for H6)")
+    s.add_argument("--amendment-9", action="store_true",
+                   help="docs/amendment_9.md: fresh cases, replication cases, beta sweep (hypotheses_a9.csv)")
     s = t.add_parser("compare", help="paired comparison of two evaluated models")
     s.add_argument("--ref", required=True)
     s.add_argument("--new", required=True)
@@ -141,6 +143,13 @@ def run(a: argparse.Namespace) -> int:
 
         from ccrl.train.evaluate import tau_i_from_eval
         print(_json.dumps(tau_i_from_eval(a.eval)))
+        return 0
+    if a.taction == "hypotheses" and a.amendment_9:
+        from ccrl.train.hypotheses import amendment_9
+        df = amendment_9(a.dir)
+        print(df.to_string(index=False) if len(df) else "no Amendment 9 evaluations found")
+        if len(df):
+            df.to_csv(Path(a.dir) / "hypotheses_a9.csv", index=False)
         return 0
     if a.taction == "hypotheses":
         from ccrl.train.hypotheses import run as run_h
