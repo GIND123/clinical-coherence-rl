@@ -11,7 +11,7 @@ from ccrl.analysis.estimands import analyze
 from ccrl.analysis.stability import reliability, updating
 from ccrl.archive.export import posterior_table
 from ccrl.panel import items as I
-from ccrl.util import now_iso, read_jsonl
+from ccrl.util import now_iso
 from ccrl.workspace import Workspace
 
 SUMMARY_COLS = ["job", "model_key", "effort", "dataset", "n_cases", "parse_rate", "floor", "ceiling", "NOE",
@@ -26,8 +26,7 @@ def run(ws: Workspace, jobs: list[str] | None = None, n_boot: int = 2000) -> Pat
     if jobs:
         post = post[post["job"].isin(jobs)]
     items = I.load_items(ws)
-    ci_path = ws.items_dir / "case_index.jsonl"
-    case_index = {r["case_id"]: r for r in read_jsonl(ci_path)} if ci_path.exists() else {}
+    case_index = I.load_case_index(ws)          # includes the Amendment 3 cases (their gold and codes)
     res = analyze(post, items, case_index, n_boot=n_boot)
     out = ws.reports / "analysis"
     out.mkdir(parents=True, exist_ok=True)

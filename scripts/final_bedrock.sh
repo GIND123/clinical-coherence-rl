@@ -7,6 +7,8 @@
 #   5. the two judges that map the open-ended answers to candidate codes              Amendment 6
 #   6. drift: the core base/retest requests re-sent ~3 weeks after the panel          Amendment 6
 #   7. export and pack the archive
+# Second run (Amendment 8, 29 Nov 2026): the same command sends only what is missing, namely the
+# Qwen3-32B temperature-0 calls that step 1 left unrun and the idswap placebo of step 3 (~$21).
 # Registered arms (1-3) run before the new ones, so a cap can only shorten the newest work.
 # Spend is capped by config/budget.yaml: at most $350 on top of the $561.55 already spent.
 # Each step resumes where it stopped; finished calls are never sent again, so rerunning is safe.
@@ -39,3 +41,4 @@ ccrl export && ccrl archive pack
 echo "=== FINISHED $(date)"
 echo "Next: upload the newest runs/archive/*.tar.gz and its .sha256 to the shared folder, then:"
 echo "  git add artifacts/frozen/fresh && git commit -m 'Amendment 3 prepared cases and items' && git push"
+echo "  (on the second run, Amendment 8, there is nothing new to commit: uploading the archive is enough)"

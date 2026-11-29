@@ -1,6 +1,7 @@
 """Secondary arms compared with the main panel on identical cases.
 
-    paired_vs_panel(post)   temp0 and effort_arm vs panel_main, case by case
+    paired_vs_panel(post)   temp0, effort_arm and drift vs panel_main, case by case
+    fresh_vs_panel(post)    post-freeze real cases vs the MedCaseReasoning panel (Amendment 3)
     sequential_gap(post)    two-stage order effect beyond the one-shot retest floor
 
 Every comparison is paired by case: an arm is compared with the main panel's
@@ -18,7 +19,8 @@ from ccrl.util import two_letter_codes
 
 N_BOOT = 2000
 # arm -> the panel job it is compared with, case by case
-ARMS = {"temp0": "panel_main", "effort_arm": "panel_main", "temp0_panel": "panel_main", "temp0_ext": "panel_ext"}
+ARMS = {"temp0": "panel_main", "effort_arm": "panel_main", "temp0_panel": "panel_main", "temp0_ext": "panel_ext",
+        "drift": "panel_main"}       # drift: the same base and retest requests ~3 weeks later (Amendment 6)
 
 
 def _ci(x: np.ndarray, n_boot: int, rng: np.random.Generator) -> tuple[float, float, float]:
@@ -90,6 +92,44 @@ def paired_vs_panel(post: pd.DataFrame, n_boot: int = N_BOOT, seed: int = 0) -> 
                     row.update({key: m, f"{key}_lo": lo, f"{key}_hi": hi})
             out.append(row)
     return pd.DataFrame(out)
+
+
+def _ci_diff(a: np.ndarray, b: np.ndarray, n_boot: int, rng: np.random.Generator) -> tuple[float, float, float]:
+    """mean(a) - mean(b) for two independent samples, each resampled on its own."""
+    a, b = a[~np.isnan(a)], b[~np.isnan(b)]
+    if len(a) == 0 or len(b) == 0:
+        return np.nan, np.nan, np.nan
+    bs = [a[rng.integers(0, len(a), len(a))].mean() - b[rng.integers(0, len(b), len(b))].mean()
+          for _ in range(n_boot)]
+    return float(a.mean() - b.mean()), float(np.percentile(bs, 2.5)), float(np.percentile(bs, 97.5))
+
+
+def fresh_vs_panel(post: pd.DataFrame, n_boot: int = N_BOOT, seed: int = 0) -> pd.DataFrame:
+    """Amendment 3, claims 1-2, per model: retest flip rate on the post-freeze cases with its CI
+    (claim 1: lower bound > 0), against the same model's MedCaseReasoning panel rate; and top-1,
+    panel minus fresh (claim 2, descriptive). Different cases, so the CIs are unpaired."""
+    rng = np.random.default_rng(seed)
+    p = _single(post)
+    rows = []
+    for mk, g in p[p["job"] == "fresh_panel"].groupby("model_key"):
+        F = per_case(g)
+        P = per_case(p[(p["job"] == "panel_main") & (p["model_key"] == mk) & (p["dataset"] == "medcase")])
+        if F.empty or P.empty:
+            continue
+        row = {"model_key": mk, "n_fresh": len(F), "n_panel": len(P)}
+        for col in ("flip", "top1"):
+            m, lo, hi = _ci(F[col].to_numpy(float), n_boot, rng)
+            row.update({f"{col}_fresh": m, f"{col}_fresh_lo": lo, f"{col}_fresh_hi": hi,
+                        f"{col}_panel": float(P[col].mean())})
+        m, lo, hi = _ci_diff(F["flip"].to_numpy(float), P["flip"].to_numpy(float), n_boot, rng)
+        row.update({"d_flip": m, "d_flip_lo": lo, "d_flip_hi": hi})                 # fresh - panel
+        m, lo, hi = _ci_diff(P["top1"].to_numpy(float), F["top1"].to_numpy(float), n_boot, rng)
+        row.update({"d_top1": m, "d_top1_lo": lo, "d_top1_hi": hi})                 # panel - fresh
+        for t, nm in (("perm1", "order"), ("para", "para")):
+            m, lo, hi = _ci((F[f"js_{t}"] - F["js_retest"]).to_numpy(float), n_boot, rng)
+            row.update({f"excess_{nm}_fresh": m, f"excess_{nm}_fresh_lo": lo, f"excess_{nm}_fresh_hi": hi})
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def sequential_gap(post: pd.DataFrame, n_boot: int = N_BOOT, seed: int = 0) -> pd.DataFrame:

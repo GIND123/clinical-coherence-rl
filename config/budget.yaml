@@ -41,7 +41,7 @@ job_caps_usd:
   # Amendment 2 (2026-11-26): measured temp0 cost ~$0.00035/call without Kimi K3
   temp0_panel: 30.00            # 30,000 calls; forecast expected $17 (cap was $55; plan_final.md §2)
   temp0_ext: 15.00              # 15,000 calls; forecast expected $9 (cap was $30)
-  contamination: 70.00          # 7,200 calls; forecast expected $40 (Kimi K3 ~95%); cap was $200; runs last
+  contamination: 95.00          # 7,200 calls ($43.01 spent) + 1,800 idswap placebo calls (Amendment 8, ~$21 at the measured Kimi K3 id-probe cost); was $70
   # Amendment 3 (2026-11-27): post-freeze real case reports
   prep_fresh_cut: 15.00          # ~238 Kimi K3 calls, expected ~$12 (cap was $40)
   prep_fresh_extract: 16.00      # <= 238 Kimi K3 calls, expected ~$12 (cap was $40)

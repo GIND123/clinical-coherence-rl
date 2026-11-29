@@ -177,6 +177,7 @@ class Executor:
         """Execute one logical task with the retry policy. Returns final status."""
         tries = Counter()
         max_tokens = None
+        last_trunc: tuple[int, tuple] | None = None      # (attempt, parsed) of the last truncated attempt
         while not stop.is_set():
             if task.model_key in fatal_models or fatal_run:
                 return "skipped"
@@ -200,6 +201,16 @@ class Executor:
                 self.ledger.finish_request(task.request_id, "refused", attempt, False, False, final.stop_reason)
                 return "refused"
             if st == "unbilled_error":
+                if last_trunc is not None and context_overflow(final.error_msg):
+                    # The doubled output limit does not fit the model's context window (Qwen3-32B has
+                    # 32,768 tokens in all; 29 Nov 2026, docs/amendment_8.md). The request ends as
+                    # truncated at the last limit that fitted, as every other model's does at the
+                    # ceiling. Halting the model, as before, left the rest of its job unrun.
+                    a, p = last_trunc
+                    self.ledger.finish_request(task.request_id, "done", a, p[0], p[1], "truncated")
+                    self.ledger.event("context_ceiling", {"max_tokens": max_tokens, "msg": (final.error_msg or "")[:300]},
+                                      task.job, task.model_key)
+                    return "done"
                 if final.fatal == "run":
                     fatal_run.append(f"{task.model_key}: {final.error_code}: {final.error_msg}")
                     stop.set()
@@ -226,6 +237,7 @@ class Executor:
                 cur = max_tokens or spec.max_tokens_for(spec.resolve_effort(task.effort))
                 if tries["trunc"] <= MAX_TRUNCATION_RETRIES and cur < MAX_TOKENS_CEILING:
                     max_tokens = min(MAX_TOKENS_CEILING, cur * 2)
+                    last_trunc = (attempt, parsed)
                     continue
                 self.ledger.finish_request(task.request_id, "done", attempt, parsed[0], parsed[1], "truncated")
                 return "done"
@@ -237,6 +249,12 @@ class Executor:
             self.ledger.finish_request(task.request_id, "done", attempt, parsed[0], parsed[1])
             return "done"
         return "stopped"
+
+
+def context_overflow(msg: str | None) -> bool:
+    """A provider's rejection of a request whose output limit exceeds the context window."""
+    m = (msg or "").lower()
+    return "context length" in m or "context window" in m
 
 
 # ------------------------------------------------------------------ driver

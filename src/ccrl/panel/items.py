@@ -391,6 +391,16 @@ def load_items(ws: Workspace) -> dict[str, dict]:
     return out
 
 
+def load_case_index(ws: Workspace) -> dict[str, dict]:
+    """case_id -> index row (gold, codes, role), the Amendment 3 cases included."""
+    from ccrl.util import read_jsonl
+    out = {}
+    for f in (ws.items_dir / "case_index.jsonl", _fresh_items_dir(ws) / "case_index.jsonl"):
+        if f.exists():
+            out.update({r["case_id"]: r for r in read_jsonl(f)})
+    return out
+
+
 def load_sets(ws: Workspace) -> dict[str, list[str]]:
     sets = read_json(ws.items_dir / "sets.json")
     f = _fresh_items_dir(ws) / "sets.json"

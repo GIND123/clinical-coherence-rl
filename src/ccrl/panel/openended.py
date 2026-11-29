@@ -336,8 +336,56 @@ def per_case(ws: Workspace) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+# open-ended job x case source -> the panel job that asked the same cases in the probability format
+PANEL_REF = {("openended", "core"): "panel_main", ("openended", "panel"): "panel_main",
+             ("openended", "fresh"): "fresh_panel",
+             ("openended_t0", "core"): "temp0_panel", ("openended_t0", "panel"): "temp0_panel"}
+
+
+def panel_flips(post: pd.DataFrame) -> pd.DataFrame:
+    """Top-1 flips of the probability-format panel relative to its base rendering, per case."""
+    p = post[(post["turn"] == 1) & post["parse_ok"] & (post["replicate"].fillna(0) == 0)
+             & post["transform"].isin(TRANSFORMS)]
+    rows = []
+    for (job, mk, cid), g in p.groupby(["job", "model_key", "case_id"]):
+        top = {r.transform: int(np.argmax(r.probs)) for r in g.itertuples()}
+        if "base" not in top:
+            continue
+        rows.append({"job": job, "model_key": mk, "case_id": cid,
+                     **{f"flip_{t}": float(top[t] != top["base"]) if t in top else np.nan
+                        for t in TRANSFORMS[1:]}})
+    return pd.DataFrame(rows)
+
+
+def vs_panel(pc: pd.DataFrame, post: pd.DataFrame, n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
+    """Amendment 6 main comparison: open-ended top-1 flip rates (primary judge) minus the panel's on
+    the same cases, models, renderings and decoding; paired case bootstrap."""
+    rng = np.random.default_rng(seed)
+    fl = panel_flips(post)
+    rows = []
+    for (src, job, mk), g in pc[pc["primary_judge"]].groupby(["source", "job", "model_key"]):
+        ref = PANEL_REF.get((job, src))
+        P = fl[(fl["job"] == ref) & (fl["model_key"] == mk)].set_index("case_id")
+        O = g.set_index("case_id")
+        cs = O.index.intersection(P.index)
+        if ref is None or len(cs) == 0:
+            continue
+        r = {"source": src, "job": job, "panel_job": ref, "model_key": mk, "n_cases": len(cs)}
+        for t in TRANSFORMS[1:]:
+            o, q = O.loc[cs, f"flip_{t}"].to_numpy(float), P.loc[cs, f"flip_{t}"].to_numpy(float)
+            ok = ~(np.isnan(o) | np.isnan(q))
+            d = o[ok] - q[ok]
+            bs = [d[rng.integers(0, len(d), len(d))].mean() for _ in range(n_boot)] if len(d) else [np.nan]
+            r.update({f"open_{t}": float(o[ok].mean()), f"panel_{t}": float(q[ok].mean()),
+                      f"d_{t}": float(d.mean()), f"d_{t}_lo": float(np.percentile(bs, 2.5)),
+                      f"d_{t}_hi": float(np.percentile(bs, 97.5))})
+        rows.append(r)
+    return pd.DataFrame(rows)
+
+
 def analyze(ws: Workspace) -> Path:
     from ccrl.analysis.stats import cluster_bootstrap
+    from ccrl.archive.export import posterior_table
     out = ws.reports / "analysis" / "openended"
     out.mkdir(parents=True, exist_ok=True)
     pc = per_case(ws)
@@ -354,6 +402,9 @@ def analyze(ws: Workspace) -> Path:
                 r.update({col: p, f"{col}_lo": lo, f"{col}_hi": hi})
         rows.append(r)
     pd.DataFrame(rows).to_csv(out / "summary.csv", index=False)
+    post = posterior_table(ws)
+    if not post.empty:
+        vs_panel(pc, post).to_csv(out / "vs_panel.csv", index=False)
     # judge agreement on the mapped top-1 of each answer
     j = _judged(ws)
     if not j.empty:

@@ -33,7 +33,7 @@ def test_new_jobs_have_caps_and_validate():
 def test_contamination_tasks():
     specs = M.load_lock(False)
     tasks = C.build_tasks(WS, specs)
-    assert len(tasks) == 300 * len(config.panel_models()) * 4
+    assert len(tasks) == 300 * len(config.panel_models()) * 5          # 4 registered + the idswap placebo
     assert len({t.request_id for t in tasks}) == len(tasks)
     by = {}
     for t in tasks:
@@ -46,6 +46,29 @@ def test_contamination_tasks():
     assert "PubMed Central" in g.turns[0] and "PubMed Central" not in gen.turns[0]
     # same withheld split in both completion prompts
     assert g.turns[0].split("\n\n", 1)[1] == gen.turns[0].split("\n\n", 1)[1]
+
+
+def test_idswap_placebo_differs_from_id_only_in_the_pmcid():
+    """Amendment 8: same template, candidates, journal and year as `id`; the PMCID is another panel
+    case's, assigned by one cycle (no case keeps its own, every PMCID is used once), and a case limit
+    does not change the assignment."""
+    import re
+    specs = M.load_lock(False)
+    cases = C.panel_cases(WS)
+    part = C.placebo_partner(cases)
+    assert all(part[c["case_id"]]["case_id"] != c["case_id"] for c in cases)
+    assert sorted(p["pmcid"] for p in part.values()) == sorted(c["pmcid"] for c in cases)
+    tasks = [t for t in C.build_tasks(WS, specs, models=["glm-5"]) if t.transform in ("id", "idswap")]
+    by = {(t.case_id, t.transform): t for t in tasks}
+    pmc = re.compile(r"PMC\d+")
+    for c in cases:
+        i, s = by[(c["case_id"], "id")].turns[0], by[(c["case_id"], "idswap")].turns[0]
+        assert pmc.findall(i) == [c["pmcid"]] and pmc.findall(s) == [part[c["case_id"]]["pmcid"]]
+        assert pmc.sub("PMC", i) == pmc.sub("PMC", s)
+        assert by[(c["case_id"], "idswap")].codes == by[(c["case_id"], "id")].codes
+    lim = {t.case_id: t.turns[0] for t in C.build_tasks(WS, specs, models=["glm-5"], limit_cases=5)
+           if t.transform == "idswap"}
+    assert all(lim[k] == by[(k, "idswap")].turns[0] for k in lim)
 
 
 def test_split_and_scores():
@@ -81,6 +104,11 @@ def test_summarize_detects_memorisation():
     s = C.summarize(pc, n_boot=200).iloc[0]
     assert s["d_top1_lo"] > 0 and s["d_rouge2_lo"] > 0 and s["verbatim13_guided"] == 0.3
     assert abs(s["d_dx_mention"]) < 1e-9
+    assert "d_top1_id_idswap" not in s                           # no placebo answers, no placebo columns
+    # recall of the publication: the wrong PMCID answers like noid
+    pc["top1_idswap"], pc["pgold_idswap"] = pc["top1_noid"], pc["pgold_noid"]
+    s = C.summarize(pc, n_boot=200).iloc[0]
+    assert s["d_top1_id_idswap_lo"] > 0 and abs(s["d_top1_idswap_noid"]) < 1e-9
 
 
 def test_refreeze_keeps_hash_when_only_line_endings_differ(tmp_runs):

@@ -10,6 +10,7 @@ case and model instead (4 calls; provider-default decoding, like the panel):
   guided   source identity + the first part of the case presentation -> "continue exactly
            as in the original publication"
   general  the first part only -> "continue it"
+  idswap   (Amendment 8, placebo) the id prompt with another panel case's PMCID
 
 Memorisation shows as id > noid (recall of the PMCID -> diagnosis mapping) and as
 guided > general in verbatim overlap with the withheld second part (Golchin & Surdeanu's
@@ -35,12 +36,15 @@ from ccrl.bedrock import models as M
 from ccrl.bedrock.ledger import Ledger
 from ccrl.bedrock.runner import BudgetGuard, Task, preflight_time, run_tasks, task_id
 from ccrl.prompts import templates as T
-from ccrl.util import read_jsonl, two_letter_codes
+from ccrl.util import read_jsonl, stable_hash, two_letter_codes
 from ccrl.workspace import Workspace
 
 JOB = "contamination"
-TRANSFORMS = ("id", "noid", "guided", "general")
-MC = ("id", "noid")
+# idswap (Amendment 8, 29 Nov 2026): the id prompt with this case's journal and year but another
+# panel case's PMCID. id - idswap is what the right PMCID adds (recall of this publication);
+# idswap - noid is what the framing, journal and year add without it.
+TRANSFORMS = ("id", "noid", "guided", "general", "idswap")
+MC = ("id", "noid", "idswap")
 N_WORDS_MIN, N_WORDS_MAX = 40, 150
 SUSPECT_SUBSTRING = 13            # tokens: a shared 13-gram counts as verbatim recall
 N_BOOT = 2000
@@ -90,9 +94,17 @@ def text_validator(text: str):
     return ok, ok, json.dumps({"n_chars": len(t)})
 
 
+def placebo_partner(cases: list[dict]) -> dict[str, dict]:
+    """case_id -> the case whose PMCID the idswap probe shows: one seeded cycle through all panel
+    cases, so no case gets its own and every PMCID is used once."""
+    order = sorted(cases, key=lambda c: stable_hash("contam_idswap", c["case_id"]))
+    return {c["case_id"]: order[(i + 1) % len(order)] for i, c in enumerate(order)}
+
+
 def build_tasks(ws: Workspace, specs: dict, models: list[str] | None = None,
                 limit_cases: int | None = None) -> list[Task]:
     cases = panel_cases(ws)
+    partner = placebo_partner(cases)              # over all cases, so a limit does not change it
     if limit_cases:
         cases = cases[:limit_cases]
     keys = models or config.panel_models()
@@ -114,6 +126,8 @@ def build_tasks(ws: Workspace, specs: dict, models: list[str] | None = None,
             "guided": T.fill(T.load("contam_guided_user"), journal=c["journal"], year=c["year"], pmcid=c["pmcid"],
                              n_words=nw, first_part=first),
             "general": T.fill(T.load("contam_general_user"), n_words=nw, first_part=first),
+            "idswap": T.fill(T.load("contam_id_user"), candidates_section=cs, pmcid=partner[c["case_id"]]["pmcid"],
+                             journal=c["journal"], year=c["year"]),
         }
         for mk in keys:
             spec = specs[mk]
@@ -304,6 +318,14 @@ def summarize(pc: pd.DataFrame, n_boot: int = N_BOOT, seed: int = 0) -> pd.DataF
             row[ca], row[cb] = float(g[ca].mean()), float(g[cb].mean())
             d, lo, hi = _boot((g[ca] - g[cb]).to_numpy(float), rng, n_boot)
             row.update({f"d_{m}": d, f"d_{m}_lo": lo, f"d_{m}_hi": hi})
+        # Amendment 8 placebo: decomposes id - noid into the right PMCID and everything else
+        for m in ("top1", "pgold"):
+            for a, b in (("id", "idswap"), ("idswap", "noid")):
+                ca, cb = f"{m}_{a}", f"{m}_{b}"
+                if ca in g and cb in g and g[ca].notna().any() and g[cb].notna().any():
+                    row[f"{m}_idswap"] = float(g[f"{m}_idswap"].mean())
+                    d, lo, hi = _boot((g[ca] - g[cb]).to_numpy(float), rng, n_boot)
+                    row.update({f"d_{m}_{a}_{b}": d, f"d_{m}_{a}_{b}_lo": lo, f"d_{m}_{a}_{b}_hi": hi})
         if "longest_guided" in g:
             row["verbatim13_guided"] = float((g["longest_guided"] >= SUSPECT_SUBSTRING).mean())
             row["verbatim13_general"] = float((g.get("longest_general", pd.Series(dtype=float)) >= SUSPECT_SUBSTRING).mean())
