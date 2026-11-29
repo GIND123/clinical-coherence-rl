@@ -138,3 +138,8 @@ compared with RLVR pooled over its two.
 - **If `ccr_gated` matches Brier-only on every endpoint,** the coherence term contributes nothing
   once correctness is required. That would mean the method's coherence gain cannot be separated from
   its accuracy loss, and Paper 2 would say so.
+
+## F. Outcome (29 Nov 2026)
+
+Neither arm passes D. The predictions in E held for both arms. Results and the power note are in
+[training_runs.md](training_runs.md#amendment-7-results-29-nov-2026).

@@ -253,3 +253,71 @@ the machine.
 
 **Next:** the Amendment 7 arms (`ccr_gated`, `ccr_b025`, seeds 0 and 1) on A100 #2 from
 15:53 UTC.
+
+### Amendment 7 results (29 Nov 2026)
+
+Four runs: `ccr_gated` and `ccr_b025`, seeds 0 and 1, on A100 #2.
+- **Training:** all 300 steps, safeguard never fired.
+- **Shutdown:** the machine was terminated by its orchestrator at 00:50 UTC, and adapters were
+  uploaded.
+
+**DDXPlus confirmatory set**, seeds pooled:
+
+| arm | β | coherence gated on correctness | top-1 (s0 / s1) | flip rate (s0 / s1) | normalised incoherence | right when untrained majority wrong | distinct top-1 |
+|---|---|---|---|---|---|---|---|
+| RLVR | – | – | 0.643 / 0.623 | 0.126 / 0.112 | 0.122 | 0.57 / 0.48 | 45 / 38 |
+| Brier-only | 0 | – | 0.627 | 0.132 | 0.137 | 0.50 | 40 |
+| `ccr_gated` | 1 | yes | 0.633 / 0.617 | 0.105 / 0.133 | 0.123 | 0.51 / 0.50 | 39 / 40 |
+| `ccr_b025` | 0.25 | no | 0.557 / 0.560 | 0.092 / 0.110 | 0.105 | 0.41 / 0.40 | 37 / 34 |
+| CCR (registered) | 1 | no | 0.390 / 0.377 | 0.059 / 0.070 | 0.070 | 0.18 / 0.20 | 23 / 26 |
+
+**Pre-specified tests against RLVR** ([amendment_7.md](amendment_7.md) §D):
+
+| test | `ccr_gated` | `ccr_b025` |
+|---|---|---|
+| top-1 non-inferior within 2 points (97.5% bound) | −0.8 points, bound −4.7: **not shown** | −7.5 points, bound −11.0: **fails** |
+| flip rate (Holm over 6) | 0.119 vs 0.119, p_holm 1.0 | 0.101 vs 0.119, p 0.023, p_holm 0.14 |
+| normalised incoherence | 0.123 vs 0.122, p_holm 1.0 | 0.105 vs 0.122, p 0.034, p_holm 0.17 |
+| selectivity | 1.42 vs 1.44, p_holm 1.0 | 1.52 vs 1.44, p_holm 1.0 |
+| H2 guard | fails (not lower than RLVR) | holds |
+| same sign on both seeds | no | flip rate and normalised incoherence yes, selectivity no |
+| **passes all four** | **no** | **no** |
+
+**Secondary.**
+- **Against Brier-only:** `ccr_b025` has a lower flip rate and normalised incoherence (Holm
+  p 0.036 each). `ccr_gated` does not differ from Brier-only.
+- **General capability:** all four runs are non-inferior on MMLU-Pro, unlike RLVR and the registered
+  method. GSM8K passes except for `ccr_gated` seed 0 (bound −1.5).
+- **MedCaseReasoning:** unchanged from RLVR for both arms (top-1 0.13–0.16).
+
+**Predictions** (§E, written before the runs):
+- **`ccr_gated` confirmed:**
+  - top-1 is within the predicted 0.58–0.66;
+  - lock-in is gone (0.50 ≥ 0.45);
+  - the coherence advantage over RLVR is too small to detect: none.
+- **`ccr_b025` confirmed:** top-1 0.56 and flip rate 0.10, both within the predicted ranges.
+- **The stated consequence follows:** once correctness is required, the coherence term contributes
+  nothing, and along the additive family every consistency gain over RLVR costs accuracy.
+
+**Power.** With 300 cases, the paired SD of the top-1 difference makes the 97.5% bound about 4
+points below the estimate. A 2-point margin can therefore only be shown by an arm that is more
+accurate than RLVR. The registered H3 margin has the same limitation, which was not noticed when
+it was set. This changes no conclusion here: the registered method and `ccr_b025` are well below
+the margin on their point estimates. It is reported.
+
+**Decision** (§D, fixed in advance): neither arm passes. Paper 2 reports:
+- the registered result;
+- the majority lock-in mechanism;
+- the accuracy–coherence trade-off of the additive reward (β = 0, 0.25, 1);
+- that gating removes both the accuracy cost and the coherence gain.
+
+**Lambda spend for stage A:** about $88 of the $100.
+
+| item | cost |
+|---|---|
+| H100 (lost) | $7.50 |
+| A100 #1 | $13.10 |
+| A100 #2 | $48.60 |
+| earlier attempts | $18 |
+
+The Amendment 7 runs themselves cost about $17.
