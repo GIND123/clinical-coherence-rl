@@ -1,0 +1,16 @@
+{
+  "created_at": "2026-11-28T17:16:25-05:00",
+  "git_commit": "0cfdf66ca937887cc15978883b20792cb1028924",
+  "dry_run": false,
+  "files": {
+    "cases_cut.jsonl": "50253b47f515e29fc14e305425123aeda635bf8e60175e96102355747468d363",
+    "cases_selected.jsonl": "352dddfaa0b9fef2c2893f031a94a292e99b3bae28bdb0bb3f24d1526a22a95e",
+    "items/case_index.jsonl": "8c40129e37160b5f5f67f230e9873c5aa0084773a31ba748da76bd2214ea5b0d",
+    "items/items.jsonl": "48a26c86623b4341a51329806f069df99a344b2767edb294b2141a0827720851",
+    "items/sets.json": "28ab9b6ace26089cc8e60bd0cf5d1782e7b28e6876098c3ca8b0f86c5deb56ce",
+    "prepared_fresh.jsonl": "75de2c6cfa7fa86a8833302fe3cd29ec23d83b276ca2d7fdc389e61816226d97",
+    "selection_report.json": "0abe0c3537fc9e82a50f48d0037b2a7dbde9b762ef1635a453f532d75f0e9dcd",
+    "config/prompts/prep_fresh_cut_system.txt": "525e6c9f0b0c92f21404e16b4e22a13d5c9f1e9bfc4f2a0539e68cf099221e7c",
+    "config/prompts/prep_fresh_cut_user.txt": "40b29399b464005f6ad0f445dc477b39638330c5445da562cefc34d87071c321"
+  }
+}
