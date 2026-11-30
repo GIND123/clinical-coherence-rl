@@ -321,3 +321,52 @@ the margin on their point estimates. It is reported.
 | earlier attempts | $18 |
 
 The Amendment 7 runs themselves cost about $17.
+
+### Amendment 9 results (30 Nov 2026)
+
+One A100 40 GB, 18:50–03:27 UTC, about $17.20 ([amendment_9.md](amendment_9.md)).
+
+**The additive reward's trade-off**, DDXPlus. Seeds are pooled where two exist (β = 0.5); the
+confirmatory and replication sets have 300 cases each.
+
+| β | arm | top-1, confirmatory / replication | flip rate, confirmatory / replication | right where the untrained majority is wrong | right where it is right |
+|---|---|---|---|---|---|
+| 0 | Brier-only | 0.627 / 0.650 | 0.132 / 0.123 | 0.50 / 0.53 | 0.89 / 0.91 |
+| 0.25 | `ccr_b025` | 0.558 / 0.592 | 0.101 / 0.100 | 0.41 / 0.46 | 0.86 / 0.87 |
+| 0.5 | `ccr_b050` | 0.518 / 0.553 | 0.085 / 0.080 | 0.34 / 0.38 | 0.88 / 0.91 |
+| 0.75 | `ccr_b075` | 0.380 / 0.403 | 0.077 / 0.090 | 0.16 / 0.19 | 0.82 / 0.85 |
+| 1 | CCR | 0.383 / 0.390 | 0.064 / 0.066 | 0.19 / 0.19 | 0.80 / 0.84 |
+| – | RLVR | 0.633 / 0.655 | 0.119 / 0.125 | 0.52 / 0.56 | 0.87 / 0.88 |
+
+- **Where the cliff is.** Accuracy falls between β = 0.5 and 0.75. Above that, the policy repeats
+  the wrong majority and stops learning those cases.
+- **Majority-right cases** stay at 0.80–0.91 throughout, so the loss is entirely in cases the
+  untrained model gets wrong.
+- **Against RLVR:**
+  - every β that lowers the flip rate costs at least 7 points of top-1;
+  - β = 0.75 is dominated by β = 0.5.
+- **General capability:** MMLU-Pro and GSM8K are unchanged for the new arms (0.39–0.41 and
+  0.90).
+
+**Replication set** (`panel_ext`, 300 new DDXPlus cases) and the 600 pooled cases:
+
+| test | replication | 600 pooled |
+|---|---|---|
+| H2: total incoherence, CCR vs RLVR | −47% [35, 58] | −47% [38, 54]; order, duplication, paraphrase and cue all supported |
+| H3: top-1 within 2 points | −26.5, bound −30.0: fails | −25.8, bound −28.2: fails |
+| primary endpoints, CCR vs RLVR | all three supported | all three supported |
+| `ccr_gated` top-1 / flip | +0.2 points / not lower (p_holm 0.26) | −0.3 points, bound −3.0 / not lower |
+| `ccr_b025` flip and normalised incoherence | lower (p_holm 0.02, 0.03), −6.3 points | lower (p_holm 0.006), −6.9 points |
+
+**Post-freeze cases and the candidate-list check.**
+
+| model | top-1, MedCaseReasoning panel: with case / details withheld | top-1, fresh cases: with case / details withheld |
+|---|---|---|
+| untrained | 0.107 / 0.040 | 0.088 / 0.132 |
+| `rlvr_mcr` | 0.387 / **0.347** | 0.426 / **0.441** |
+| `ccr_mcr` | 0.137 / 0.093 | 0.147 / 0.088 |
+| `rlvr` (DDXPlus-trained) | 0.163 / 0.080 | 0.103 / 0.103 |
+
+**The real-case RLVR gain is a candidate-list shortcut.** It survives withholding every clinical
+detail: 86% of it on the panel and all of it on the fresh cases. Its real-case result in Paper 2
+is reported as such.

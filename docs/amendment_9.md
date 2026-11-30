@@ -153,3 +153,29 @@ EXTRA_ENV="GPU_MEM=0.45 VLLM_SLEEP=1 NO_SHARED=1" bash scripts/stage_a_local.sh 
   fetched adapters are never copied back.
 - **At the end:** the machine is terminated when the queue finishes or the cap is reached. The new
   adapters are uploaded from the local machine.
+
+## F. Outcome (30 Nov 2026)
+
+The machine ran 18:50–03:27 UTC; cost about $17.20. Results are in
+[training_runs.md](training_runs.md#amendment-9-results-30-nov-2026).
+
+- **Sweep (§C 1–4): every prediction held.**
+  - Top-1 falls from 0.627 (β = 0) through 0.558 (0.25) and 0.518 (0.5, two seeds) to 0.380 (0.75)
+    and 0.383 (1). The fall happens between β = 0.5 and 0.75, at the break-even of the worked case.
+  - Majority-right accuracy stays at 0.82–0.89 for every β.
+  - The 300 replication cases give the same curve.
+- **Replication set (§C 6): every prediction held.**
+  - H2 replicates: 47% lower total incoherence than RLVR. Over the 600 pooled cases, all four
+    families are significant.
+  - H3 fails again.
+  - `ccr_gated` stays within 0.3 points of RLVR, with no coherence gain.
+  - `ccr_b025` lies between Brier-only and CCR.
+- **Fresh cases (§C 5):** these predictions held, but **§E reverses their reading.**
+  - `rlvr_mcr` scores 0.426 with the case and **0.441 with the clinical details withheld**. On the
+    MedCaseReasoning panel it scores 0.387 and 0.347.
+  - So 86–100% of its real-case gain needs no clinical information. It is learnt from the
+    candidate lists, whose gold is the authors' own diagnosis among generated distractors.
+  - The untrained model is at chance without the case (0.04–0.13).
+  - By §E, **Paper 2 reports this as a shortcut, not as transfer of clinical reasoning.**
+- **DDXPlus is unaffected.** Its candidate list is the same 49 pathologies for every case, so the
+  list carries no cue, and every DDXPlus result stands.

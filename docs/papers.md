@@ -1,5 +1,22 @@
 # Two papers from one study
 
+> **30 Nov 2026, venue decision (supersedes the targets below).** Both papers go to computer
+> science and AI journals with no clinical co-authors, ethics board or IRB:
+> - **Every input is public:** synthetic DDXPlus patients, open-access CC BY case reports and public
+>   benchmarks.
+> - **No human subjects, no patient data, no clinician raters.**
+>
+> The clinician component of Paper 1 is dropped. The judges are validated automatically: by
+> agreement between two independent judges, and against an exact-match reference subset.
+>
+> | | Paper 1: evaluation (Bedrock panel) | Paper 2: method and mechanism (GPU training) |
+> |---|---|---|
+> | first choice | Knowledge-Based Systems (Elsevier, Q1) | IEEE Transactions on Neural Networks and Learning Systems (Q1) |
+> | alternatives | Information Sciences; Expert Systems with Applications; Information Fusion | Knowledge-Based Systems; Neural Networks; Information Sciences |
+>
+> Exactly two papers. Stage B training ([amendment_10.md](amendment_10.md)) adds the second
+> family, the second scale, the third seeds and label-free coherence to Paper 2.
+
 > **27 Nov 2026:** the final experiment plan and the $100 Bedrock / $100 Lambda budget are in
 > [plan_final.md](plan_final.md). Where the two differ, that file wins.
 

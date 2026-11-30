@@ -312,6 +312,42 @@ def _judged(ws: Workspace) -> pd.DataFrame:
     return pd.DataFrame(out)
 
 
+def _norm(s: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", str(s).lower())
+
+
+def judge_exact_match(ws: Workspace) -> pd.DataFrame:
+    """Automatic validation of the judges (no human raters; docs/papers.md, 30 Nov 2026). Every
+    free-text diagnosis that equals exactly one candidate's name, after lower-casing and dropping
+    punctuation and spaces, has a known code. The table gives each judge's share of those answers
+    mapped to that code, overall and for answers naming the gold diagnosis."""
+    cs = {c["case_id"]: c for c in cases(ws)}
+    j = _judged(ws)
+    if j.empty:
+        return pd.DataFrame()
+    ans = {job: _answers(ws, job) for job in (JOB, JOB_T0)}
+    hits: dict[str, list[tuple[bool, bool]]] = {}
+    for r in j.itertuples(index=False):
+        c = cs.get(r.case_id)
+        dx = ans.get(r.job, {}).get((r.case_id, r.model_key), {}).get(r.transform)
+        if c is None or dx is None:
+            continue
+        names: dict[str, list[str]] = {}
+        for code, name in c["candidates"]:
+            names.setdefault(_norm(name), []).append(code)
+        for k, a in enumerate(dx[: len(r.mapped)]):
+            ref = names.get(_norm(a))
+            if ref and len(ref) == 1:
+                hits.setdefault(r.judge, []).append((r.mapped[k] == ref[0], ref[0] == c["gold"]))
+    rows = []
+    for jk, h in sorted(hits.items()):
+        ok = np.array([x for x, _ in h], float)
+        gold = np.array([g for _, g in h], bool)
+        rows.append({"judge": jk, "n_exact": len(h), "agree_exact": float(ok.mean()),
+                     "n_exact_gold": int(gold.sum()), "agree_exact_gold": float(ok[gold].mean()) if gold.any() else np.nan})
+    return pd.DataFrame(rows)
+
+
 def per_case(ws: Workspace) -> pd.DataFrame:
     """One row per case x model x decoding x judge."""
     cs = {c["case_id"]: c for c in cases(ws)}
@@ -405,6 +441,7 @@ def analyze(ws: Workspace) -> Path:
     post = posterior_table(ws)
     if not post.empty:
         vs_panel(pc, post).to_csv(out / "vs_panel.csv", index=False)
+    judge_exact_match(ws).to_csv(out / "judge_exact_match.csv", index=False)
     # judge agreement on the mapped top-1 of each answer
     j = _judged(ws)
     if not j.empty:

@@ -526,7 +526,49 @@ def amendment_9(eval_dir: str, ws: Workspace | None = None) -> pd.DataFrame:
         out.append(primary(F["ccr_mcr"], F["rlvr_mcr"], "A9 fresh: ccr_mcr vs rlvr_mcr", ds="medcase"))
     if "ccr_acc_fid" in F and "rlvr" in F:
         out.append(primary(F["ccr_acc_fid"], F["rlvr"], "A9 fresh: CCR vs RLVR (DDXPlus-trained)", ds="medcase"))
+    nc = noclin_check(d)
+    if not nc.empty:
+        out.append(nc)
     return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
+
+
+def _base_top1(parquet: Path, cases: set | None = None) -> pd.Series:
+    x = pd.read_parquet(parquet)
+    x = x[(x["dataset"] == "medcase") & x["transform"].isin(["base", "noclin"])]
+    if cases is not None:
+        x = x[x["case_id"].isin(cases)]
+    return (x["dx"] == x["gold"]).astype(float).groupby(x["case_id"]).first()
+
+
+def noclin_check(d: Path, base: str = "base4b", n_boot: int = N_BOOT, seed: int = 0) -> pd.DataFrame:
+    """Amendment 9 §E: top-1 with the clinical details withheld (`<run>_noclin`), against top-1
+    with the case (`<run>` for the MedCaseReasoning panel, `<run>_fresh` for the post-freeze
+    cases), and the share of the gain over the untrained model that needs the case:
+    (with - without) / (with - untrained with)."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for f in sorted(d.glob("*_noclin.parquet")):
+        run = f.stem[: -len("_noclin")]
+        nc = _base_top1(f)
+        for label, with_file, base_file, pref in (
+                ("MedCaseReasoning panel", d / f"{run}.parquet", d / f"{base}.parquet", "mcr-"),
+                ("post-freeze cases", d / f"{run}_fresh.parquet", d / f"{base}_fresh.parquet", "fresh-")):
+            if not (with_file.exists() and base_file.exists()):
+                continue
+            w, b = _base_top1(with_file), _base_top1(base_file)
+            cs = sorted(set(nc.index) & set(w.index) & set(b.index))
+            cs = [c for c in cs if c.startswith(pref)] if pref == "fresh-" else [c for c in cs if not c.startswith("fresh-")]
+            if not cs:
+                continue
+            W, N, B = w[cs].to_numpy(), nc[cs].to_numpy(), b[cs].to_numpy()
+            share = lambda i: ((W[i].mean() - N[i].mean()) / (W[i].mean() - B[i].mean())  # noqa: E731
+                               if W[i].mean() - B[i].mean() > 0 else np.nan)
+            bs = np.array([share(rng.integers(0, len(cs), len(cs))) for _ in range(n_boot)])
+            rows.append({"hypothesis": "A9 noclin: top-1 without the case", "arm": run, "cases": label, "n": len(cs),
+                         "top1_with_case": float(W.mean()), "top1_without_case": float(N.mean()),
+                         "untrained_with_case": float(B.mean()), "share_of_gain_needing_case": share(np.arange(len(cs))),
+                         "share_lo95": float(np.nanpercentile(bs, 2.5)), "share_hi95": float(np.nanpercentile(bs, 97.5))})
+    return pd.DataFrame(rows)
 
 
 # ------------------------------------------------------------------ driver
