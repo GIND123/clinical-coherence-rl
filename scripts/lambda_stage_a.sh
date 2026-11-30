@@ -178,6 +178,7 @@ for entry in "${phases[@]}"; do
     fetch) fetch ;;
     evalfresh) ev "$(adapter_of "$a1")" "${a1}_fresh" --set fresh ;;      # a failure stops the queue
     evalext) ext "$(adapter_of "$a1")" "$a1" ;;
+    evalnoclin) ev "$(adapter_of "$a1")" "${a1}_noclin" --set noclin ;;    # Amendment 9 §E
     *) echo "unknown phase $ph"; exit 2 ;;
   esac
 done

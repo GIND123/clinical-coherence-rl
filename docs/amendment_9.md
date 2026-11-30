@@ -102,6 +102,47 @@ additive reward's trade-off.
    - `ccr_gated` is within 3 points of RLVR's top-1, with no lower flip rate.
    - `ccr_b025` lies between Brier-only and CCR on both axes.
 
+## E. Addendum (30 Nov 2026, 01:45 UTC): candidate-list check
+
+Written after the first evaluations of §A had been copied back, and before the check below ran.
+
+**What was seen.** On the fresh cases, `rlvr_mcr` reaches top-1 0.41 against 0.09 for the
+untrained model.
+- **A length shortcut matches that number exactly.** Picking the candidate with the longest name
+  also scores 0.41 on these cases. It scores 0.15 on the MedCaseReasoning panel and 0.14 on the
+  training cases.
+- **But the model is not just picking long names.** `rlvr_mcr` picks the longest name in 24–29% of
+  cases. Where the gold is not the longest name, it still scores 0.34 (panel) and 0.30 (fresh),
+  against 0.10 and 0.05 untrained.
+- **Candidate lists alone carry information.** In the contamination probe, the panel models reach
+  top-1 0.09–0.37 from the candidate list alone (Kimi K3 0.37).
+
+**Check.** The `noclin` items (`ccrl.panel.noclin`) are the base rendering of the 300 panel cases
+and the 68 fresh cases with the vignette replaced by "The clinical details of this case are
+withheld." Everything else is unchanged.
+- **Models:** the untrained model, `rlvr_mcr`, `ccr_mcr` and `rlvr` seed 0.
+- **Decoding:** the same as every evaluation.
+
+**Analysis.** For each model and set:
+- top-1 without the case;
+- the share of the real-case gain that needs the case:
+  (top-1 with the case − top-1 without) / (top-1 with − the untrained model's top-1 with), with a
+  paired case bootstrap.
+
+**Predictions:**
+- **Untrained model:** at most 0.15 without the case.
+- **`rlvr_mcr` without the case:**
+  - 0.15–0.30 on the panel, so most of its gain needs the case;
+  - higher on the fresh cases, by the length cue.
+- **If it scores above 0.30 on the panel without the case,** much of the real-case gain is learnt
+  from the candidate list. Paper 2 will then report it as such and not as clinical reasoning.
+
+**Run.** On the same machine, after the queue:
+- the evaluation of `ccr_b050` seed 1, whose `post` phase the $18 guard would block;
+- the four `noclin` evaluations, about $1 in all.
+
+The machine's total stays under $20.
+
 ## D. Run
 
 ```

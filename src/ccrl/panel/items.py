@@ -379,15 +379,20 @@ def _fresh_items_dir(ws: Workspace) -> Path:
     return ws.frozen / "fresh" / "items"
 
 
+def _extra_items_dirs(ws: Workspace) -> list[Path]:
+    """Item sets outside the main freeze: Amendment 3 (fresh) and Amendment 9 §E (noclin)."""
+    return [_fresh_items_dir(ws), ws.frozen / "noclin" / "items"]
+
+
 def load_items(ws: Workspace) -> dict[str, dict]:
     from ccrl.util import read_jsonl
     p = ws.items_dir / "items.jsonl"
     if not p.exists():
         raise BuildError(f"{p} not found; run `ccrl build items`")
     out = {it["item_id"]: it for it in read_jsonl(p)}
-    f = _fresh_items_dir(ws) / "items.jsonl"
-    if f.exists():
-        out.update({it["item_id"]: it for it in read_jsonl(f)})
+    for d in _extra_items_dirs(ws):
+        if (d / "items.jsonl").exists():
+            out.update({it["item_id"]: it for it in read_jsonl(d / "items.jsonl")})
     return out
 
 
@@ -403,9 +408,9 @@ def load_case_index(ws: Workspace) -> dict[str, dict]:
 
 def load_sets(ws: Workspace) -> dict[str, list[str]]:
     sets = read_json(ws.items_dir / "sets.json")
-    f = _fresh_items_dir(ws) / "sets.json"
-    if f.exists():
-        sets.update(read_json(f))
+    for d in _extra_items_dirs(ws):
+        if (d / "sets.json").exists():
+            sets.update(read_json(d / "sets.json"))
     return sets
 
 
