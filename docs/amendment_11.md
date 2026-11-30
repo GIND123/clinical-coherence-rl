@@ -50,3 +50,23 @@ temperature 0 on the same cases.
 | multiplicity | Holm adjustment within each model over its temperature-0 excess tests |
 | directional order test | whether moving diagnostically strong findings earlier changes the gold probability consistently (primacy or recency) |
 | other | byte-identical text at full scale; latency per call; cost per stage |
+
+## C. Outcome (30 Nov 2026)
+
+The self-hosted passes ran on a GH200 on 30 Nov 2026, about 30 minutes of compute. The first
+GH200 attempt ran out of time behind the stage B queue; a second failed on a wrong command-line
+flag after 6 minutes.
+
+| | retest flip, synthetic / case reports | excess order, temperature 0 (bits) | accuracy |
+|---|---|---|---|
+| Bedrock, defaults | 0.34 / 0.43 | about 0 | 0.51 / 0.24 |
+| Bedrock, temperature 0 | 0.11 / 0.18 | 0.13 / 0.09 | 0.51 / 0.24 |
+| self-hosted, temperature 0 | 0.007 / 0.003 | 0.18 / 0.17 | 0.53 / 0.25 |
+| self-hosted, temperature 0.7 | 0.16 / 0.20 | 0.06 / 0.07 | 0.56 / 0.24 |
+
+- **Between the two temperature-0 passes:** 1.0–1.5% of items flip.
+- **The hosted residual instability at temperature 0 is serving noise;** the self-hosted model almost
+  never flips.
+- **The dependence on order and wording belongs to the model.** It is even larger self-hosted.
+- **The Bedrock defaults are noisier than temperature 0.7 with top-p 0.95.**
+- **Accuracy is unchanged,** so there is no sign of a quantization penalty.
