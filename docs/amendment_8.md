@@ -94,3 +94,15 @@ These implement analyses already specified in earlier amendments:
   `git pull && bash scripts/final_bedrock.sh start`. Every finished call is skipped, so only the
   calls above are sent. Then he uploads the new archive. There is nothing new to commit.
 - **Deadline:** calls must finish by 18 Dec 2026.
+
+## E. Outcome (30 Nov 2026)
+
+Run by Dr. Balu on 29 Nov 2026; archive `ccrl-archive-20261129-185354.tar.gz` (SHA-256
+`3c4b8e9b…85824e`). Results are in [results_final_bedrock.md](results_final_bedrock.md).
+
+- **A.** All 9,000 Qwen3-32B temperature-0 calls are done. Two requests ended as truncated after the
+  fix, the two that had halted the model. The registered temperature-0 claim holds for Qwen3-32B on
+  both datasets.
+- **B.** `id − idswap` includes 0 for all six models, and `idswap − noid` is above 0 for four. By
+  §B, **the identity gain is not recall of the publication.**
+- **Cost:** $20.18 (Kimi K3 $19.11). Study total: $757.95 of the $911 cap.

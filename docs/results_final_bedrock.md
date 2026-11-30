@@ -1,14 +1,16 @@
-# Results: the last Bedrock arms (run 27–29 Nov 2026, analysed 29 Nov 2026)
+# Results: the last Bedrock arms (run 27–29 Nov 2026, analysed 29–30 Nov 2026)
 
-Amendments 2, 3 and 6, for Paper 1. Two items are still to come from the second run of
-`scripts/final_bedrock.sh` ([Amendment 8](amendment_8.md)):
-- **Qwen3-32B at temperature 0.** Its rows below are partial; the run completes them.
-- **The `idswap` placebo,** which decides how the identity effect is read.
+Amendments 2, 3, 6 and 8, for Paper 1. **All Bedrock work of the study is complete**, apart from
+Kimi K3 at temperature 0, which Bedrock does not support.
 
 ## Source
 
-Dr. Balu's archive `ccrl-archive-20261129-054842.tar.gz`, with SHA-256 `0a800546…9be96d`, matching
-its `.sha256`. The archive checks out:
+Dr. Balu's two archives, each matching its `.sha256`:
+- `ccrl-archive-20261129-054842.tar.gz` (`0a800546…9be96d`): Amendments 2, 3 and 6;
+- `ccrl-archive-20261129-185354.tar.gz` (`3c4b8e9b…85824e`): Amendment 8, a superset of the
+  first.
+
+The second archive checks out:
 - **Export files:** all nine match their manifest.
 - **Ledger:** `PRAGMA integrity_check` is ok, and no attempt was left in flight.
 - **Frozen inputs:** identical to the repository, apart from the line endings of two review CSVs,
@@ -18,19 +20,20 @@ its `.sha256`. The archive checks out:
 
 | job | design | requests | reported cost |
 |---|---|---|---|
-| `temp0_panel` | 600 confirmatory cases × 10 calls × 5 models, temperature 0 | 25,104 of 30,000 | $10.18 |
-| `temp0_ext` | 300 replication cases × 10 calls × 5 models, temperature 0 | 12,953 of 15,000 | $6.75 |
+| `temp0_panel` | 600 confirmatory cases × 10 calls × 5 models, temperature 0 | 30,000 | $10.68 |
+| `temp0_ext` | 300 replication cases × 10 calls × 5 models, temperature 0 | 15,000 | $7.06 |
 | `prep_fresh_*` | 238 post-freeze case reports: cut, screen, extract, verify | 238 + 72 + 72 | $9.12 |
 | `fresh_panel` | 68 usable post-freeze cases × 10 calls × 6 models | 4,080 | $23.67 |
-| `contamination` | 300 real panel cases × 4 probes × 6 models | 7,200 | $43.02 |
+| `contamination` | 300 real panel cases × 5 probes (4 registered + the `idswap` placebo) × 6 models | 9,000 | $62.38 |
 | `openended`, `openended_t0` | 443 cases × 4 renderings, 6 models at default decoding and 5 at temperature 0 | 19,492 | $69.60 |
 | `openended_judge` | two judges map every free-text answer to candidate codes | 9,746 | $4.55 |
 | `drift` | the core base and retest requests, ~3 weeks after the panel | 1,800 | $9.33 |
 
-- **Total for Amendments 2, 3 and 6:** $176.22.
-- **Study total:** $737.77 of the $911 hard cap.
-- **Missing calls:** the Qwen3-32B temperature-0 calls missing from the table were stopped by a
-  runner bug, not by the model; Amendment 8 explains and fixes it.
+- **Total for Amendments 2, 3, 6 and 8:** $196.40.
+- **Study total:** $757.95 of the $911 hard cap.
+- **Qwen3-32B at temperature 0** needed a second run. After its first 2,057 calls, a runner bug
+  halted it; Amendment 8 explains and fixes the bug. With the fix, 2 of its 9,000 calls ended as
+  truncated.
 - **Fresh-case yield:** 68 of 238 reports passed the pre-specified screen.
   - The first rejection reasons were: the vignette names the diagnosis (76); the diagnosis is known
     at presentation (55); more than one patient (14); no final diagnosis (10); the vignette is too
@@ -119,7 +122,29 @@ default decoding:
 - **Refusal under `noid` does not explain it.** It remains when both answers are informative.
 - **No year gradient:** older papers +8.6 points, newer +11.7.
 
-The `idswap` placebo (Amendment 8) separates recall of the publication from framing.
+**Placebo (Amendment 8): the identity effect is not recall.** `idswap` is the `id` prompt with the
+case's own journal and year but another panel case's PMCID. Points, with paired 95% CIs:
+
+| model | top-1 id | top-1 idswap | top-1 noid | id − idswap (right vs wrong PMCID) | idswap − noid (framing, journal, year) |
+|---|---|---|---|---|---|
+| deepseek-v3.2 | 0.20 | 0.22 | 0.12 | -2.7 [-8.3, +3.3] | +10.3 [+5.0, +15.7] |
+| glm-5 | 0.26 | 0.23 | 0.15 | +2.3 [-1.7, +6.3] | +8.0 [+3.0, +13.0] |
+| gpt-oss-120b | 0.30 | 0.29 | 0.15 | +1.0 [-3.7, +5.3] | +14.0 [+8.0, +19.7] |
+| kimi-k3 | 0.46 | 0.42 | 0.37 | +3.3 [-1.3, +8.3] | +5.0 [-0.3, +10.3] |
+| qwen3-32b | 0.15 | 0.14 | 0.11 | +0.3 [-4.0, +4.7] | +3.3 [-1.3, +8.0] |
+| qwen3-next-80b | 0.25 | 0.22 | 0.09 | +2.7 [-1.0, +6.7] | +13.0 [+8.7, +17.3] |
+
+**Reading, by the rule written before the run.**
+- **The right PMCID adds nothing.** For every model the CI includes 0, and the gold-probability
+  differences include 0 too.
+- **Where the gain comes from:** being told the case is a known publication, from a given journal
+  and year. Without a PMCID's content, the models answer more decisively:
+  - +8 to +14 points for four models, each with a CI above 0;
+  - +5 for Kimi K3, with a CI touching 0;
+  - Qwen3-32B shows neither effect.
+- **Conclusion:** there is **no evidence that any panel model memorised these case reports.**
+  Together with the absence of verbatim recall and the unchanged instability on the post-freeze
+  cases (§1), contamination does not explain the real-case results.
 
 **Sensitivity analysis (registered).**
 - **Panel accuracy without suspect cases:** it falls by at most 5.5 points (gpt-oss-120b 0.407 →
@@ -152,21 +177,24 @@ effect whose CI lower bound is above 0 at temperature 0 while the default-decodi
 | temp0_panel | glm-5 | medcase | 300 | 0.32 → 0.16 | +0.7 [-3.0, +4.0] | 0.025 [0.010, 0.040] ✓ | 0.040 [0.024, 0.056] ✓ |
 | temp0_panel | gpt-oss-120b | ddxplus | 300 | 0.13 → 0.14 | -1.7 [-5.3, +2.0] | 0.029 [0.013, 0.045] | 0.020 [0.006, 0.035] ✓ |
 | temp0_panel | gpt-oss-120b | medcase | 300 | 0.29 → 0.24 | +0.7 [-3.0, +4.3] | 0.014 [0.000, 0.029] ✓ | 0.011 [-0.003, 0.026] |
-| temp0_panel | qwen3-32b (partial) | ddxplus | 109 | 0.38 → 0.11 | -7.3 [-14.7, +0.0] | 0.140 [0.074, 0.209] ✓ | 0.145 [0.084, 0.209] ✓ |
+| temp0_panel | qwen3-32b | ddxplus | 298 | 0.34 → 0.11 | +0.3 [-4.0, +4.7] | 0.127 [0.087, 0.169] ✓ | 0.130 [0.091, 0.172] ✓ |
+| temp0_panel | qwen3-32b | medcase | 299 | 0.43 → 0.18 | -0.3 [-3.7, +3.0] | 0.090 [0.053, 0.125] ✓ | 0.117 [0.081, 0.151] ✓ |
 | temp0_panel | qwen3-next-80b | ddxplus | 300 | 0.09 → 0.09 | -0.3 [-2.7, +2.0] | 0.029 [0.004, 0.055] | 0.022 [-0.003, 0.047] |
 | temp0_panel | qwen3-next-80b | medcase | 300 | 0.19 → 0.13 | -1.0 [-4.7, +2.7] | 0.084 [0.045, 0.122] | 0.101 [0.067, 0.140] |
 | temp0_ext | deepseek-v3.2 | ddxplus | 282 | 0.48 → 0.07 | +13.8 [+8.5, +19.2] | 0.041 [0.020, 0.062] ✓ | 0.020 [-0.000, 0.039] |
 | temp0_ext | glm-5 | ddxplus | 300 | 0.18 → 0.10 | +2.7 [-1.0, +6.0] | 0.028 [0.013, 0.044] ✓ | 0.017 [0.002, 0.035] |
 | temp0_ext | gpt-oss-120b | ddxplus | 300 | 0.17 → 0.17 | -1.0 [-4.3, +2.3] | 0.012 [-0.003, 0.027] | 0.016 [0.000, 0.031] ✓ |
-| temp0_ext | qwen3-32b (partial) | ddxplus | 93 | 0.32 → 0.12 | +6.5 [-1.1, +15.1] | 0.111 [0.046, 0.175] ✓ | 0.100 [0.040, 0.170] ✓ |
+| temp0_ext | qwen3-32b | ddxplus | 297 | 0.35 → 0.17 | +5.1 [+0.7, +9.1] | 0.029 [-0.009, 0.070] | 0.060 [0.018, 0.101] ✓ |
 | temp0_ext | qwen3-next-80b | ddxplus | 300 | 0.12 → 0.07 | +0.3 [-2.0, +2.7] | 0.059 [0.037, 0.084] | 0.042 [0.017, 0.066] ✓ |
 
 **Full scale replicates the core-150 finding** (`results_secondary.md`). Temperature 0 removes
 much of the retest noise but not the presentation effects. Excess order or paraphrase effects are
 above 0 at temperature 0:
 - **every model that accepts temperature 0 (all but Kimi K3), on at least one dataset;**
-- **on the replication sample too** for DeepSeek V3.2, GLM-5, gpt-oss-120b, Qwen3-32B (partial) and
+- **on the replication sample too** for DeepSeek V3.2, GLM-5, gpt-oss-120b, Qwen3-32B and
   Qwen3-Next.
+- **Largest effects:** Qwen3-32B on both datasets and Qwen3-Next-80B on real cases, at 0.08–0.13.
+  The others are at 0.01–0.05.
 
 Rows without a ✓ and with an effect above 0 at temperature 0 already had an effect above 0 at
 default decoding.
