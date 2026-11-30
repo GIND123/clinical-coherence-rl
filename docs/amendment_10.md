@@ -99,3 +99,18 @@ terminates its machine when its queue ends or its guard is reached.
 - Qwen3-4B to the existing repository;
 - Qwen3-8B to `GOVINDFROM/coherence-reward-qwen3-8b-lora`;
 - Llama adapters are kept local, because the Llama licence adds terms to redistribution.
+
+## E. Addendum (30 Nov 2026): completing seeds, $20 more on Lambda
+
+Written after the stage B results were copied back, before the runs below. One GH200, guard $19.
+
+| run | why |
+|---|---|
+| `post:llama32_3b_ccr_acc_fid:1` | trained in stage B, but its evaluation was cut by the B3 guard |
+| `llama32_3b_ccr_gated` seed 1 | a second seed for the gated arm on the second family |
+| `qwen3_8b_ccr_gated` seed 1 | a second seed for the gated arm at the second scale |
+| `ccr_b050` and `ccr_b025` seed 2 | three seeds at the two β values below the cliff |
+
+**Predictions** are those of §C. Two additions:
+- the new gated seeds are within 3 points of RLVR's top-1 for their family;
+- the third β seeds fall within 3 points of the two-seed means (0.518 and 0.558).
