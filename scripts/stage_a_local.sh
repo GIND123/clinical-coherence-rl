@@ -54,8 +54,10 @@ while :; do
     echo "terminating $machine ($id): $state  ~\$$cost"
     "$PY" scripts/lambda_api.py terminate "$id" --yes
     # adapter weights only, from this machine (the HF token never goes to the shared instance)
-    if [ -n "${HF_TOKEN:-}" ]; then
-      "$PY" scripts/upload_adapters.py "$dest/runs" || echo "adapter upload failed: rerun scripts/upload_adapters.py $dest/runs"
+    # UPLOAD=0: keep the adapters local (Llama derivatives); UPLOAD_ARGS e.g. "--repo X --base-model Y --only qwen3_8b"
+    if [ -n "${HF_TOKEN:-}" ] && [ "${UPLOAD:-1}" = 1 ]; then
+      # shellcheck disable=SC2086
+      "$PY" scripts/upload_adapters.py "$dest/runs" ${UPLOAD_ARGS:-} || echo "adapter upload failed: rerun scripts/upload_adapters.py $dest/runs ${UPLOAD_ARGS:-}"
     fi
     break
   fi

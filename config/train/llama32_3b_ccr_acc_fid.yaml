@@ -1,0 +1,3 @@
+# Amendment 10: second model family. The registered method (ccr_acc_fid.yaml) on Llama-3.2-3B-Instruct.
+base: ccr_acc_fid.yaml
+model: unsloth/Llama-3.2-3B-Instruct

@@ -1,0 +1,5 @@
+# Amendment 10 (30 Nov 2026, docs/amendment_10.md): coherence alone, no labels, on DDXPlus training patients
+# (gold never used): the beta -> infinity end of the sweep (alpha = gamma = 0), as labelfree_mcr on real cases.
+base: base.yaml
+label_free: true
+reward: {alpha: 0.0, beta: 1.0, gamma: 0.0}

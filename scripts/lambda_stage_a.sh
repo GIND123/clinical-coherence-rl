@@ -18,7 +18,8 @@
 # The local orchestrator copies runs/ back and terminates the instance when DONE or STOPPED_* appears.
 set -euo pipefail
 cd ~/clinical-coherence-rl && source .venv/bin/activate
-M=Qwen/Qwen3-4B
+M=${MODEL:-Qwen/Qwen3-4B}            # Amendment 10: the base model of this machine's arms
+BASE=${BASE_NAME:-base4b}            # name of that model's untrained evaluations
 mkdir -p runs/env runs/local_eval
 START=runs/env/queue_start
 [ -f "$START" ] || date +%s > "$START"
@@ -56,7 +57,30 @@ snapshot_download("GOVINDFROM/coherence-reward-qwen3-4b-lora", local_dir="runs/h
 PY
   ls runs/hf_adapters
 }
-adapter_of() { [ "$1" = base4b ] && echo "" || echo "runs/hf_adapters/$1/final"; }   # run name -> adapter dir
+adapter_of() { [ "$1" = base4b ] || [ "$1" = "$BASE" ] && echo "" || echo "runs/hf_adapters/$1/final"; }   # run name -> adapter dir
+getmodel() { python -c "from huggingface_hub import snapshot_download as d; print(d('$M'))"; }   # public weights, no token
+base() {  # the untrained model of this machine: every evaluation the trained arms get, plus the pilot set
+  ev "" "${BASE}_pilot" --set pilot
+  ev "" "$BASE"
+  ev "" "${BASE}_t0" --temperature 0
+  gen "" "$BASE"
+  fresh "" "$BASE"
+  ext "" "$BASE"
+}
+smoke() {  # Amendment 10: a family is trained only if its untrained answers can earn the reward
+  python - "runs/local_eval/${BASE}_pilot.parquet" <<'PY' || { echo "SMOKE FAILED for $M" | tee runs/env/STOPPED_SMOKE; exit 0; }
+import re, sys
+import pandas as pd
+d = pd.read_parquet(sys.argv[1])
+def strict(t):
+    m = re.search(r'"p"\s*:\s*\{(.*?)\}', t or "", re.S)
+    v = [float(x) for x in re.findall(r'"[A-Za-z]{2}"\s*:\s*(-?[0-9.]+)', m.group(1))] if m else []
+    return bool(v) and abs(sum(v) - 100) <= 2
+parse, valid = float(d["parse_ok"].mean()), float(d["text"].map(strict).mean())
+print(f"[smoke] parse {parse:.3f}  strict sum-to-100 {valid:.3f}  n {len(d)}")
+sys.exit(0 if parse >= 0.5 and valid >= 0.05 else 1)
+PY
+}
 
 check() {
   [ -f runs/env/shared_check.json ] && return 0
@@ -154,12 +178,28 @@ A9_Q=(fetch@0.3 $(for r in "${A9_FRESH[@]}"; do echo "evalfresh:$r@0.1"; done)
       $(for r in "${A9_EXT[@]}"; do echo "evalext:$r@0.15"; done)
       train:ccr_b050:0@5 post:ccr_b050:0@1 train:ccr_b075:0@5 post:ccr_b075:0@1
       train:ccr_b050:1@5 post:ccr_b050:1@1)
+# Amendment 10 (30 Nov 2026, docs/amendment_10.md): stage B, four machines, every arm with EXT=1
+B1_Q=(train:rlvr:2@5 post:rlvr:2@1 train:ccr_acc_fid:2@5 post:ccr_acc_fid:2@1 train:ccr_gated:2@5 post:ccr_gated:2@1
+      train:ccr_b075:1@5 post:ccr_b075:1@1)
+B2_Q=(train:labelfree_ddx:0@5 post:labelfree_ddx:0@1 train:labelfree_ddx:1@5 post:labelfree_ddx:1@1
+      train:labelfree_mcr:0@5 post:labelfree_mcr:0@1)
+B3_Q=(getmodel@0.3 base@1 smoke@0 train:llama32_3b_rlvr:0@5 post:llama32_3b_rlvr:0@1
+      train:llama32_3b_ccr_acc_fid:0@5 post:llama32_3b_ccr_acc_fid:0@1 train:llama32_3b_ccr_gated:0@5
+      post:llama32_3b_ccr_gated:0@1 train:llama32_3b_rlvr:1@5 post:llama32_3b_rlvr:1@1
+      train:llama32_3b_ccr_acc_fid:1@5 post:llama32_3b_ccr_acc_fid:1@1)
+B4_Q=(getmodel@0.3 base@1.5 train:qwen3_8b_rlvr:0@8 post:qwen3_8b_rlvr:0@1.5 train:qwen3_8b_ccr_acc_fid:0@8
+      post:qwen3_8b_ccr_acc_fid:0@1.5 train:qwen3_8b_ccr_gated:0@8 post:qwen3_8b_ccr_gated:0@1.5
+      train:qwen3_8b_rlvr:1@8 post:qwen3_8b_rlvr:1@1.5 train:qwen3_8b_ccr_acc_fid:1@8 post:qwen3_8b_ccr_acc_fid:1@1.5)
 
 phases=("$@")
 case "${phases[0]:-}" in
   h100) phases=("${H100_Q[@]}") ;;
   a100) phases=("${A100_Q[@]}") ;;
   a9) phases=("${A9_Q[@]}"); export EXT=1 ;;
+  b1) phases=("${B1_Q[@]}"); export EXT=1 ;;
+  b2) phases=("${B2_Q[@]}"); export EXT=1 ;;
+  b3) phases=("${B3_Q[@]}"); export EXT=1 ;;
+  b4) phases=("${B4_Q[@]}"); export EXT=1 ;;
 esac
 for entry in "${phases[@]}"; do
   ph=${entry%@*}
@@ -176,6 +216,9 @@ for entry in "${phases[@]}"; do
     post) if [ "$a1" = ccr_acc_fid ]; then MILESTONES=1 post "$a1" "$a2"; else post "$a1" "$a2"; fi ;;
     sft) sft "$a1" "$a2" ;;
     fetch) fetch ;;
+    getmodel) getmodel ;;
+    base) base ;;
+    smoke) smoke ;;
     evalfresh) ev "$(adapter_of "$a1")" "${a1}_fresh" --set fresh ;;      # a failure stops the queue
     evalext) ext "$(adapter_of "$a1")" "$a1" ;;
     evalnoclin) ev "$(adapter_of "$a1")" "${a1}_noclin" --set noclin ;;    # Amendment 9 §E
