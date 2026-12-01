@@ -67,6 +67,26 @@ ccrl rehearse        # the entire panel pipeline on an offline mock, ~10 min, $0
 
 Then follow [RUNBOOK.md](RUNBOOK.md) step by step.
 
+## Reuse: models, data and reproduction
+
+| resource | where |
+|---|---|
+| Qwen3-4B LoRA adapters (every arm and seed) | [GOVINDFROM/coherence-reward-qwen3-4b-lora](https://huggingface.co/GOVINDFROM/coherence-reward-qwen3-4b-lora) |
+| Qwen3-8B LoRA adapters | [GOVINDFROM/coherence-reward-qwen3-8b-lora](https://huggingface.co/GOVINDFROM/coherence-reward-qwen3-8b-lora) |
+| Full study archive: Bedrock run archives and ledgers, training logs, evaluations, checkpoints, Llama-3.2-3B adapters (Llama 3.2 Community License, Built with Llama) | [GOVINDFROM/coherence-reward-study-archive](https://huggingface.co/datasets/GOVINDFROM/coherence-reward-study-archive) |
+| Registered training plan | [osf.io/4xmq7](https://osf.io/4xmq7) |
+
+**Reproducing a training run:**
+
+```bash
+ccrl train run --config config/train/<arm>.yaml --seed <s>
+ccrl train eval ...
+ccrl train hypotheses --dir <evaluations>
+```
+
+The run log of every completed run is in [docs/training_runs.md](docs/training_runs.md), and each
+amendment in `docs/amendment_*.md` was written before its runs.
+
 ## What the design gets right
 
 * **Every paid call is accounted for before it is sent.** A worst-case
