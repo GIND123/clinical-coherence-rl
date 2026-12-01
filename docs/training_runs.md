@@ -370,3 +370,46 @@ confirmatory and replication sets have 300 cases each.
 **The real-case RLVR gain is a candidate-list shortcut.** It survives withholding every clinical
 detail: 86% of it on the panel and all of it on the fresh cases. Its real-case result in Paper 2
 is reported as such.
+
+### Amendment 10 results: stage B and the addendum (1 Dec 2026)
+
+Evaluations in `E:/ccrl-data/lambda_runs/stageb_eval` (archive: `lambda_runs/stage_b5`, `stage_b6`);
+figures and tests from the Paper 2 scripts (`make_figures.py`, `stats.py`).
+
+**The addendum machine stopped early.** The first local watcher of the addendum was not stopped
+when a second one replaced it. It terminated the GH200 on its original 6.5 h deadline (21:29 ET,
+30 Nov), during the post-training evaluations of `ccr_b050` seed 2 and before `ccr_b025` seed 2
+began. Everything earlier was copied back. A second GH200 (1.6 h, about $4) ran `ccr_b025` seed 2 and
+the missing replication and fresh-case evaluations of `ccr_b050` seed 2. Addendum spend: about $21.
+
+**Predictions of §C and §E, checked:**
+
+| prediction | result | verdict |
+|---|---|---|
+| 1. CCR seed 2 top-1 in 0.33–0.45 | 0.383 | holds |
+| 1. third seeds keep the sign of the primary endpoints | yes, for CCR, gated and RLVR | holds |
+| 1. 3-seed H2 and H3 conclusions equal the 2-seed ones | H3 fails as before (−25.3 points, bound −28.7); H2 now misses the 25% threshold on the confirmatory set (−35% [22, 46]) and passes on the 600 pooled cases (−37% [28, 45]) | H3 holds, H2 changes |
+| 2. label-free (DDXPlus): top-1 0.25–0.40 | 0.165 | fails: worse than predicted |
+| 2. flip rate at most 0.10 | 0.072 | holds |
+| 2. majority-right accuracy at least 0.75 / majority-wrong at most 0.15 | 0.41 / 0.035 | fails / holds |
+| 2. repeats a wrong majority in at least 40% | 30% | fails |
+| 3. label-free (real cases): top-1 at most 0.15 | 0.097 panel, 0.088 fresh | holds |
+| 3. more coherent than the untrained model | answer change rate 0.165 vs 0.245 (panel), 0.183 vs 0.279 (fresh); total incoherence not tested | holds for the change rate |
+| 4a. CCR flip lower than RLVR (Qwen3-8B, Llama-3.2-3B) | +0.036 and +0.021 (not lower) | fails in both |
+| 4b. CCR top-1 more than 2 points below RLVR | −18.8 and −24.6 points | holds in both |
+| 4c. majority-wrong accuracy of CCR at most half of RLVR's | 0.225 vs 0.575; 0.231 vs 0.543 | holds in both |
+| 4d. gated within 3 points of RLVR, flip not lower by more than 0.02 | −0.2 (bound −2.5) and +2.5 (bound +0.8); flip +0.029 and +0.027 | holds in both |
+| §E. new gated seeds within 3 points of RLVR | Qwen3-8B s1 0.677 (RLVR 0.680); Llama s1 0.663 (RLVR 0.637) | holds |
+| §E. third β seeds within 3 points of the two-seed means | β 0.5: 0.503 (mean 0.518); β 0.25: 0.510 (mean 0.558) | holds for 0.5, fails for 0.25 |
+
+**β family, Qwen3-4B, three seeds below the cliff** (confirmatory / replication top-1):
+β 0 0.627 / 0.650; β 0.25 0.542 / 0.579; β 0.5 0.513 / 0.551; β 0.75 0.377 / 0.393; β 1 0.383 /
+0.397. The cliff between 0.5 and 0.75 is unchanged; every weight that lowers the flip rate below
+RLVR's now costs at least 9 points of top-1.
+
+**Reading.**
+- **Lock-in replicates across scale and family** (4b, 4c), and gating removes it in all three
+  models (4d).
+- **The stability benefit does not transfer** (4a): only Qwen3-4B answers more stably under CCR.
+- **Coherence without labels collapses** instead of amplifying the majority (prediction 2): it
+  loses majority-right cases too.
