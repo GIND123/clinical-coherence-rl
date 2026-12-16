@@ -234,6 +234,42 @@ def cmd_openended(a) -> int:
     return 0
 
 
+STOPPED = 130
+
+
+def cmd_revision(a) -> int:
+    from ccrl.panel import revision as R
+    ws = R.RehearsalWorkspace().ensure() if a.dry_run else get_ws(False)
+    if a.action == "build":
+        print(R.build())
+    elif a.action in ("plan", "status"):
+        print(R.plan_text(ws))
+    elif a.action == "check":
+        bad = R.check(ws, a.profile)
+        print(f"no answer from: {', '.join(bad)}" if bad else "every model answered")
+        return 1 if bad else 0
+    elif a.action == "run":
+        import signal
+        signal.signal(signal.SIGINT, signal.default_int_handler)     # a background shell starts its children with it ignored
+        try:
+            return R.run(ws, a.profile, a.limit_cases, a.max_spend)
+        except KeyboardInterrupt:
+            print("STOPPED. Everything that finished is kept; start again to resume.", flush=True)
+            return STOPPED
+    elif a.action == "analyze":
+        from ccrl.analysis import revision as A
+        A.analyze(ws)
+    elif a.action == "export":
+        R.export(ws)
+    elif a.action == "import":
+        if not a.archive:
+            raise SystemExit("ccrl revision import needs --archive <file>")
+        R.import_archive(ws, a.archive)
+    else:
+        return R.rehearse()
+    return 0
+
+
 def cmd_analyze(a) -> int:
     from ccrl.analysis import report
     out = report.run(get_ws(a.dry_run), jobs=_csv(a.jobs))
@@ -416,6 +452,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--limit-cases", type=int, default=None, help="only a few cases per source (testing)")
     s.add_argument("--max-spend", type=float, default=None, help="extra USD cap for this invocation")
     s.set_defaults(fn=cmd_openended)
+
+    s = sub.add_parser("revision", help="Amendment 12: the runs that answer the internal review of Paper 1")
+    s.add_argument("action", choices=["build", "plan", "check", "run", "status", "analyze", "export", "import", "rehearse"])
+    s.add_argument("--limit-cases", type=int, default=None, help="only a few cases per dataset (testing)")
+    s.add_argument("--max-spend", type=float, default=None, help="extra USD cap per job of this start")
+    s.add_argument("--archive", default=None, help="import: the exported .tar.gz")
+    s.set_defaults(fn=cmd_revision)
 
     s = sub.add_parser("analyze", help="offline estimands, tables and figures")
     s.add_argument("--jobs", help="comma-separated jobs (default: all panel jobs present)")

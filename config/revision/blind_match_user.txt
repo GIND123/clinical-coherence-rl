@@ -1,0 +1,6 @@
+Reference diagnosis: {reference}
+
+Candidates:
+{candidates}
+
+Return the JSON object now.

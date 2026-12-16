@@ -1,0 +1,7 @@
+Case presentation:
+{case_prompt}
+
+Findings to check:
+{findings_json}
+
+Return the JSON object now.

@@ -28,6 +28,7 @@ def test_guard_caps(tmp_path):
     _req(led, "x", job="pilot")
     led.open_attempt("x", 1, 1, 0.0, "{}")
     led.close_attempt("x", 1, 1, status="ok", cost_reported=0.9, cost_guard=0.9)
+    g.refresh()                                              # written without the executor, which keeps the running totals
     ok, why = g.check("m", 0.2)
     assert not ok and "model cap" in why
     ok, why = g.check("other", 1.2)

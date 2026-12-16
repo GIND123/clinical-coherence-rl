@@ -40,6 +40,8 @@ prices:
   qwen3-next-80b: {input: 0.14,  output: 1.20,  cache_read: 0.14,  cache_write: 0.14,  verified: true,  source: "AWS Price List, us-east-1 Standard (PI, 2026-11-05); PI-verified (guard factor 1.0 in the 2026-11-17 run); ledger matched AWS within 1% on 2026-11-07", checked: 2026-11-17}
   gpt-oss-120b:   {input: 0.15,  output: 0.60,  cache_read: 0.15,  cache_write: 0.15,  verified: true,  source: "AWS Price List, us-east-1 Standard (PI, 2026-11-05); PI-verified (guard factor 1.0 in the 2026-11-17 run); ledger matched AWS within 1% on 2026-11-07", checked: 2026-11-17}
   qwen3-32b:      {input: 0.15,  output: 0.60,  cache_read: 0.15,  cache_write: 0.15,  verified: true,  source: "AWS Price List, us-east-1 Standard (PI, 2026-11-05); PI-verified (guard factor 1.0 in the 2026-11-17 run); ledger matched AWS within 1% on 2026-11-07", checked: 2026-11-17}
+  # ---- not a panel model: prepares the diagnosis blinded vignettes of Amendment 12 ----
+  ergo-1.0:       {input: 1.10,  output: 3.30,  cache_read: 0.033, cache_write: 1.375, verified: true,  source: "AWS Price List, us-east-1 Standard; same row as in the agent arena study, whose ledger matched the AWS credit page (Dec 2026)", checked: 2026-12-15}
   # ---- optional partner models (not available on the PI's account, 2026-11-06) ----
   opus-5.5:       {input: 4.00,  output: 20.00, cache_read: 0.20,  cache_write: 5.00,  verified: false, source: "Anthropic list price; not yet in the AWS Price List API (2026-11-05)", checked: null}
   sonnet-5.5:     {input: 2.00,  output: 10.00, cache_read: 0.20,  cache_write: 2.50,  verified: false, source: "Anthropic list price; not yet in the AWS Price List API (2026-11-05)", checked: null}

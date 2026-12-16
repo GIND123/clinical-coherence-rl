@@ -30,7 +30,7 @@ from ccrl.bedrock import pricing
 from ccrl.bedrock.client import CallResult, CallSpec, build_request, request_json, reservation_for
 from ccrl.bedrock.ledger import Ledger
 from ccrl.prompts.parse import parse_posterior
-from ccrl.util import append_jsonl, local_now, now_iso, stable_hash
+from ccrl.util import append_jsonl, local_now, now_iso, parse_local, stable_hash
 from ccrl.workspace import Workspace
 
 MAX_PARSE_RETRIES = 1
@@ -85,6 +85,17 @@ class BudgetStop(Exception):
 
 
 class BudgetGuard:
+    """Checks every cap before a call is sent.
+
+    The totals are read from the ledger at the start and again every REFRESH checks; in between, every call of this
+    process is added when it is sent (at its worst case) and corrected when it ends. Both happen under `lock`, together
+    with the ledger write, so the running totals and the ledger agree.
+
+    A job listed in budget.yaml `group_caps_usd` also obeys the cap and the hard stop of its group (Amendment 12). The
+    group is counted at the expected bill (`Ledger.billed`), so the cap does not depend on runs/flex_confirmed.json."""
+
+    REFRESH = 200
+
     def __init__(self, ledger: Ledger, job: str, model_caps: dict[str, float] | None = None,
                  job_cap: float | None = None, hard_cap: float | None = None, run_cap: float | None = None):
         b = config.budget()
@@ -95,20 +106,50 @@ class BudgetGuard:
         self.job_cap = job_cap if job_cap is not None else float(b["job_caps_usd"].get(job, 0.0))
         self.hard_cap = hard_cap if hard_cap is not None else float(b["hard_cap_usd"])
         self.run_cap = run_cap
-        self.run_start = ledger.committed()
+        self.group = next(((n, float(g["cap_usd"]), tuple(g["jobs"]), g.get("hard_stop"))
+                           for n, g in (b.get("group_caps_usd") or {}).items() if job in g["jobs"]), None)
+        self.n_checks = 0
+        self.refresh()
+        self.run_start = self.total
         self.alerts = sorted(float(x) for x in b.get("alert_levels_usd", []))
         self._alerted: set[float] = {a for a in self.alerts if self.run_start >= a}
 
+    def refresh(self) -> None:
+        self.total = self.ledger.committed()
+        self.job_total = self.ledger.committed(job=self.job)
+        self.group_total = self.ledger.billed(job=self.group[2]) if self.group else 0.0
+
+    def sent(self, reservation: float) -> None:
+        self.total += reservation
+        self.job_total += reservation
+        self.group_total += reservation
+
+    def ended(self, reservation: float, status: str, cost_reported: float, cost_guard: float) -> None:
+        """Replace the reservation by what the ledger now counts for this call."""
+        if status == "uncertain":                # may have been billed: stays counted at its worst case
+            return
+        billed = status in ("ok", "truncated", "refused")
+        self.total += (cost_guard if billed else 0.0) - reservation
+        self.job_total += (cost_guard if billed else 0.0) - reservation
+        self.group_total += (cost_reported if billed else 0.0) - reservation
+
     def check(self, model_key: str, reservation: float) -> tuple[bool, str]:
-        total = self.ledger.committed()
+        self.n_checks += 1
+        if self.n_checks % self.REFRESH == 0:
+            self.refresh()
+        total = self.total
         if total + reservation > self.hard_cap:
             return False, f"hard cap ${self.hard_cap:.2f} (committed ${total:.2f})"
         if self.run_cap is not None and (total - self.run_start) + reservation > self.run_cap:
             return False, f"--max-spend ${self.run_cap:.2f} for this run"
-        if self.job_cap:
-            j = self.ledger.committed(job=self.job)
-            if j + reservation > self.job_cap:
-                return False, f"job cap ${self.job_cap:.2f} for {self.job} (committed ${j:.2f})"
+        if self.group:
+            name, cap, _, stop = self.group
+            if self.group_total + reservation > cap:
+                return False, f"cap ${cap:.2f} of the group {name} (spent ${self.group_total:.2f})"
+            if stop and local_now() > parse_local(stop):
+                return False, f"hard stop {stop} of the group {name} has passed"
+        if self.job_cap and self.job_total + reservation > self.job_cap:
+            return False, f"job cap ${self.job_cap:.2f} for {self.job} (committed ${self.job_total:.2f})"
         cap = self.model_caps.get(model_key)
         if cap:
             m = self.ledger.committed(job=self.job, model_key=model_key)
@@ -117,7 +158,7 @@ class BudgetGuard:
         return True, ""
 
     def maybe_alert(self) -> str | None:
-        total = self.ledger.committed()
+        total = self.total
         for a in self.alerts:
             if total >= a and a not in self._alerted:
                 self._alerted.add(a)
@@ -145,19 +186,22 @@ class Executor:
             if not ok:
                 raise BudgetStop(why)
             self.ledger.open_attempt(task.request_id, attempt, turn, res_cost, request_json(req))
+            self.guard.sent(res_cost)
         res: CallResult = self.clients[task.model_key].converse(req, spec.service_tier)
         rep = gc = 0.0
         u = pricing.usage_tokens(res.usage) if res.usage else {}
         if res.billed:
             rep, gc = pricing.cost(res.usage, spec.price_key, res.served_tier)
-        self.ledger.close_attempt(
-            task.request_id, attempt, turn, status=res.status, cost_reported=rep, cost_guard=gc,
-            input_tokens=u.get("input_reported"), output_tokens=u.get("output"), cache_read=u.get("cache_read"),
-            cache_write=u.get("cache_write"), usage_semantics=u.get("semantics"), stop_reason=res.stop_reason,
-            served_tier=res.served_tier, latency_ms=res.latency_ms, throttles=res.throttles,
-            error_code=res.error_code, error_msg=res.error_msg,
-            response_json=json.dumps(res.response, ensure_ascii=False) if res.response else None,
-            text=res.text, reasoning=res.reasoning)
+        with self.guard.lock:
+            self.ledger.close_attempt(
+                task.request_id, attempt, turn, status=res.status, cost_reported=rep, cost_guard=gc,
+                input_tokens=u.get("input_reported"), output_tokens=u.get("output"), cache_read=u.get("cache_read"),
+                cache_write=u.get("cache_write"), usage_semantics=u.get("semantics"), stop_reason=res.stop_reason,
+                served_tier=res.served_tier, latency_ms=res.latency_ms, throttles=res.throttles,
+                error_code=res.error_code, error_msg=res.error_msg,
+                response_json=json.dumps(res.response, ensure_ascii=False) if res.response else None,
+                text=res.text, reasoning=res.reasoning)
+            self.guard.ended(res_cost, res.status, rep, gc)
         try:
             append_jsonl(self.ws.raw / task.job / f"{task.model_key}.jsonl", {
                 "ts": now_iso(), "request_id": task.request_id, "attempt": attempt, "turn": turn,
@@ -260,14 +304,17 @@ def context_overflow(msg: str | None) -> bool:
 # ------------------------------------------------------------------ driver
 def preflight_time() -> None:
     hs = config.study()["dates"]["hard_stop"]
-    from ccrl.util import parse_local
     if local_now() > parse_local(hs):
         raise SystemExit(f"Hard stop {hs} has passed: no new paid calls (study.yaml dates.hard_stop).")
 
 
 def run_tasks(tasks: list[Task], ledger: Ledger, clients: dict, specs: dict[str, CallSpec], ws: Workspace,
-              guard: BudgetGuard, label: str, progress_every: int = 25, quiet: bool = False) -> dict:
-    """Run tasks to completion (or until a cap/stop). Returns a summary dict."""
+              guard: BudgetGuard, label: str, progress_every: int = 25, quiet: bool = False,
+              raise_on_interrupt: bool = False) -> dict:
+    """Run tasks to completion (or until a cap/stop). Returns a summary dict.
+
+    raise_on_interrupt: after a Ctrl-C (SIGINT) raise KeyboardInterrupt once the calls in flight are recorded, so a
+    command that runs several jobs in a row stops as a whole."""
     ledger.recover()
     ledger.ensure_requests([{
         "request_id": t.request_id, "job": t.job, "priority": t.priority, "model_key": t.model_key,
@@ -307,9 +354,11 @@ def run_tasks(tasks: list[Task], ledger: Ledger, clients: dict, specs: dict[str,
             return "budget_stop"
 
     prev = signal.getsignal(signal.SIGINT)
+    interrupted = threading.Event()
 
     def _sigint(_s, _f):
-        if not stop.is_set():
+        if not interrupted.is_set():
+            interrupted.set()
             print(f"\n[{label}] Ctrl-C: no new calls will start; waiting for in-flight calls to finish "
                   "(press Ctrl-C again to force-quit; forced calls are recorded as uncertain).", flush=True)
             stop.set()
@@ -353,7 +402,7 @@ def run_tasks(tasks: list[Task], ledger: Ledger, clients: dict, specs: dict[str,
                 if done_n % progress_every == 0:
                     el = time.time() - t0
                     say(f"[{label}] {done_n}/{n_queue} finished | {dict(outcome)} | "
-                        f"committed ${ledger.committed():.2f} (job ${ledger.committed(job=tasks[0].job):.2f}) | "
+                        f"committed ${guard.total:.2f} (job ${guard.job_total:.2f}) | "
                         f"{done_n / max(el, 1e-9) * 60:.1f}/min")
                 msg = guard.maybe_alert()
                 if msg:
@@ -372,4 +421,6 @@ def run_tasks(tasks: list[Task], ledger: Ledger, clients: dict, specs: dict[str,
                "elapsed_s": round(time.time() - t0, 1)}
     ledger.event("run_summary", summary, tasks[0].job if tasks else None)
     say(f"[{label}] finished: {json.dumps(summary)}")
+    if interrupted.is_set() and raise_on_interrupt:
+        raise KeyboardInterrupt
     return summary

@@ -53,6 +53,18 @@ job_caps_usd:
   openended_judge: 20.00         # 2 judges x one call per case x model x decoding; expected ~$6
   drift: 18.00                   # core 150 x (base, retest) x 6 models; expected ~$12
 
+# Amendment 12 (2026-12-15): AWS shows $134.62 of the credit left, shared with the last runs of the agent arena study
+# (its own repository and ledger, capped there at $70). These jobs together never pass cap_usd, whatever else the
+# ledger holds. The group is counted at the expected bill (Flex discount included, calls in flight at their worst case).
+# They also have their own last moment for a new call, because study.yaml dates.hard_stop (18 Dec) is frozen and stays
+# as it is for every other job.
+group_caps_usd:
+  revision:
+    cap_usd: 56.00
+    hard_stop: "2026-12-30T20:00:00"
+    jobs: [rev_check, rev_repeat, rev_authority, rev_blind_extract, rev_blind_verify, rev_blind_match, rev_blind_panel,
+           rev_blind_kimi, rev_repeat_kimi]
+
 # Disk: a paid job refuses to start with less free space than this on the
 # disk holding runs/, and only the newest `keep_backups` ledger backups are
 # kept (each is a full copy of the ledger, ~0.5 GB after the main panel).

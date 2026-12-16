@@ -27,7 +27,9 @@ def ws_ready(tmp_path_factory):
     mp.undo()
 
 
-def test_job_runs_and_is_idempotent(ws_ready):
+def test_job_runs_and_is_idempotent(ws_ready, monkeypatch):
+    # two cases give Kimi K3 a cap of about $1, which four parallel calls at their worst case can reach by chance
+    monkeypatch.setattr(jobs, "model_caps", lambda *a: {})
     s1 = jobs.run_job("pilot", ws_ready, models_filter=["gpt-oss-120b", "kimi-k3"], limit_cases=2)
     assert s1["outcome"].get("done", 0) == s1["ran"] > 0
     s2 = jobs.run_job("pilot", ws_ready, models_filter=["gpt-oss-120b", "kimi-k3"], limit_cases=2)

@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS attempts(
   request_json TEXT, response_json TEXT, text TEXT, reasoning TEXT, parsed_json TEXT,
   PRIMARY KEY(request_id, attempt, turn));
 CREATE INDEX IF NOT EXISTS ix_att_status ON attempts(status);
+CREATE INDEX IF NOT EXISTS ix_att_spend ON attempts(request_id, status, cost_guard, cost_reported, reservation);
 CREATE TABLE IF NOT EXISTS events(ts TEXT, kind TEXT, job TEXT, model_key TEXT, detail TEXT);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 """
@@ -187,12 +188,13 @@ class Ledger:
         return n
 
     # ------------------------------------------------------------ spend
-    def _spend(self, kind: str, job: str | None = None, model_key: str | None = None,
+    def _spend(self, kind: str, job: str | tuple | None = None, model_key: str | None = None,
                priority: str | None = None) -> float:
         where, args = [], []
         if job:
-            where.append("r.job=?")
-            args.append(job)
+            names = [job] if isinstance(job, str) else list(job)
+            where.append(f"r.job IN ({','.join('?' * len(names))})")
+            args.extend(names)
         if model_key:
             where.append("r.model_key=?")
             args.append(model_key)
@@ -203,19 +205,31 @@ class Ledger:
         if kind == "guard":
             expr = ("CASE WHEN a.status IN ('ok','truncated','refused') THEN a.cost_guard "
                     "WHEN a.status IN ('inflight','uncertain') THEN a.reservation ELSE 0 END")
+        elif kind == "billed":
+            expr = ("CASE WHEN a.status IN ('ok','truncated','refused') THEN a.cost_reported "
+                    "WHEN a.status IN ('inflight','uncertain') THEN a.reservation ELSE 0 END")
         else:
             expr = ("CASE WHEN a.status IN ('ok','truncated','refused') THEN a.cost_reported "
                     "WHEN a.status='uncertain' THEN a.reservation ELSE 0 END")
-        r = self.q(f"SELECT COALESCE(SUM({expr}),0) AS s FROM attempts a JOIN requests r USING(request_id) WHERE 1=1{w}",
-                   tuple(args))
+        if not where:                                   # the covering index answers this without reading the replies
+            r = self.q(f"SELECT COALESCE(SUM({expr}),0) AS s FROM attempts a INDEXED BY ix_att_spend")
+        else:
+            r = self.q(f"SELECT COALESCE(SUM({expr}),0) AS s FROM requests r CROSS JOIN attempts a "
+                       f"INDEXED BY ix_att_spend ON a.request_id=r.request_id WHERE 1=1{w}", tuple(args))
         return float(r[0]["s"])
 
-    def committed(self, job: str | None = None, model_key: str | None = None, priority: str | None = None) -> float:
+    def committed(self, job: str | tuple | None = None, model_key: str | None = None,
+                  priority: str | None = None) -> float:
         """Guard spend: what the budget guard compares against caps."""
         return self._spend("guard", job, model_key, priority)
 
-    def reported(self, job: str | None = None, model_key: str | None = None) -> float:
+    def reported(self, job: str | tuple | None = None, model_key: str | None = None) -> float:
         return self._spend("reported", job, model_key)
+
+    def billed(self, job: str | tuple | None = None) -> float:
+        """Expected bill: finished calls at their reported cost (Flex discount included), calls in flight or with an
+        unknown outcome at their worst case. The caps of a job group use it (budget.yaml, group_caps_usd)."""
+        return self._spend("billed", job)
 
     def summary(self) -> list[dict]:
         rows = self.q(

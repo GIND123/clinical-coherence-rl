@@ -1,5 +1,47 @@
 # RUNBOOK — running the Bedrock panel
 
+## 00. Last run (from 15 December 2026): `scripts/run_revision.sh`
+
+**What it is.** The new calls for the revision of Paper 1: repeated answers, opinions, and vignettes built without the
+diagnosis. Design and predictions: [docs/amendment_12.md](docs/amendment_12.md). Everything below §00 is finished.
+
+**Cost.** About $51 expected. The run never passes $56 and sends nothing after 30 December, 20:00.
+
+**Where.** Any copy of this repository. The folder of the earlier runs works too; its `runs/` is not changed, only added to.
+
+```bash
+git clone https://github.com/GIND123/clinical-coherence-rl.git     # or, in an existing folder: git stash; git pull
+cd clinical-coherence-rl
+bash scripts/run_revision.sh start
+```
+
+**`start` does, in order:** the Python environment, the offline tests with a rehearsal (zero cost), one small call per model
+(a few cents), then the paid run in the background, the tables and the export.
+
+**While it runs:**
+
+| command | effect |
+|---|---|
+| `bash scripts/run_revision.sh status` | progress and money spent |
+| `bash scripts/run_revision.sh log` | the live log; Ctrl-C leaves it and does not stop the run |
+| `bash scripts/run_revision.sh stop` | ends the run after the calls in flight |
+| `bash scripts/run_revision.sh start` | resumes; nothing that finished is paid again |
+
+The machine must stay on, plugged in and online.
+
+**The log (`runs/run_revision.log`) ends with:**
+
+| line | meaning | what to do |
+|---|---|---|
+| `REVISION_EXIT 0` | finished; tables and export are written | send the archive |
+| `REVISION_EXIT 1` | a few calls failed for good | `start` once more, then send the archive |
+| `REVISION_EXIT 2` | the cap, the date or the account stopped it; the line above says which | expired credentials: refresh them, then `start`. Otherwise send the archive |
+| `REVISION_EXIT 130` | stopped by `stop` | `start` resumes |
+
+**What to send back.** The newest archive that the last lines of the log name, and its `.sha256`.
+
+---
+
 For the person running the paid panel from their own terminal with their own
 AWS credentials. Every step gives the exact command, what it costs, how long
 it takes, and what "OK" looks like. Nothing in this file needs Python

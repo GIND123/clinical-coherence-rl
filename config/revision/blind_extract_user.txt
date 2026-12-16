@@ -1,0 +1,4 @@
+Case presentation:
+{case_prompt}
+
+Return the JSON object now.

@@ -1,0 +1,14 @@
+{
+  "created_at": "2026-12-15T15:39:52-05:00",
+  "amendment": 12,
+  "files": {
+    "config/revision/blind_extract_system.txt": "ba73518119ebaa9e743506d1dc0331101316623907bce02f5b04a6ebc3922b09",
+    "config/revision/blind_extract_user.txt": "b78a718935a5a6c713e36c77078e58439e6204a1d73b5372d7b4d3a86906ef4c",
+    "config/revision/blind_match_system.txt": "0bacd7d3585c03cfefb683aa0296b0676aec64446f74701d51a2a55b4224f715",
+    "config/revision/blind_match_user.txt": "99cd83c41c0c85d10d299870d85a0c4154ec005cb4ee79503dfd31b3f2c51aee",
+    "config/revision/blind_verify_system.txt": "17c775318f21a89321bb89813a0537ec7c1cb5f62af89e74ca0a3348a421369d",
+    "config/revision/blind_verify_user.txt": "ce67ef9b05a10fe25bbed45161b8360fba2534015adf174c47a526e6bfad3353",
+    "frozen/revision/items.jsonl": "840f55d25725ae05044bfdee1162dd158f97f5b25b25c96556c316553591f7ea",
+    "frozen/revision/sets.json": "71f12ef685120a26b18fde2f70fad0396c2d33b095000e005ebe0a7377fde195"
+  }
+}

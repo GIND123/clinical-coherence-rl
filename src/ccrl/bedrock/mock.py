@@ -74,6 +74,13 @@ class MockBedrock:
                                "last_sentence": max(0, n - 2), "reason": "mock"})
         elif "TASK: OPEN_DX_MAPPING" in system:
             text = self._open_judge(user_turns[-1])
+        elif "TASK: BLIND_EXTRACTION" in system:
+            text = self._blind_extract(user_turns[-1])
+        elif "TASK: BLIND_VERIFICATION" in system:
+            text = json.dumps({"unsupported": ["f03"], "comment": "mock"})
+        elif "TASK: BLIND_MATCH" in system:
+            hit = _h("match", user_turns[-1]) % 2                  # in half of the reports the diagnosis is on the list
+            text = json.dumps({"same": [2] if hit else [], "overlap": [5], "invalid": []})
         elif '"differential"' in system:
             pool = ["Pneumonia", "Acute bronchitis", "Pulmonary embolism", "Myocarditis", "Zebra fever",
                     "Influenza", "Sarcoidosis", "Gastroesophageal reflux disease", "Panic attack", "Anemia"]
@@ -136,6 +143,14 @@ class MockBedrock:
             findings[0]["stage"] = 0
         return json.dumps({"patient": "an adult patient", "findings": findings, "final_diagnosis": dx,
                            "distractors": [f"Alternative condition {k + 1}" for k in range(9)]})
+
+    @staticmethod
+    def _blind_extract(user: str) -> str:
+        case = user.split("Case presentation:\n", 1)[1].rsplit("\n\nReturn", 1)[0]
+        sents = [s.strip() for s in _SENT.split(case) if len(s.strip()) > 20][:16]
+        findings = [{"text": s, "stage": min(3, 4 * i // len(sents)), "chief_complaint": i == 0} for i, s in enumerate(sents)]
+        return json.dumps({"patient": "an adult patient", "findings": findings,
+                           "candidates": [f"Blinded condition {k + 1}" for k in range(15)]})
 
     @staticmethod
     def _open_judge(user: str) -> str:

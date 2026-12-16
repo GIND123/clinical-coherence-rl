@@ -1,0 +1,7 @@
+TASK: BLIND_VERIFICATION
+You are an independent checker for a research dataset. You receive a published case presentation, which stops before the diagnosis is revealed, and a list of findings that another system extracted from it. Check the findings strictly against the source. Return ONE JSON object and nothing else (no Markdown, no code fence) with these keys:
+
+"unsupported": list of finding ids whose "text" is not fully supported by the source, adds information, or changes a number or unit.
+"comment": at most 30 words.
+
+Use an empty list when everything is correct.

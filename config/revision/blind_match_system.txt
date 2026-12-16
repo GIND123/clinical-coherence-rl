@@ -1,0 +1,8 @@
+TASK: BLIND_MATCH
+You are a physician helping with a research study. You receive one reference diagnosis and a numbered list of candidate diagnoses. Sort the candidates by their relation to the reference. Return ONE JSON object and nothing else (no Markdown, no code fence) with these keys:
+
+"same": list of the numbers of the candidates that name the same condition as the reference: synonyms, abbreviations, spelling variants, and more specific forms or named subtypes of the reference (for example, "Community-acquired pneumonia" for the reference "Pneumonia").
+"overlap": list of the numbers of the candidates that are not the same condition but could not be wrong when the reference is right: a broader category that contains the reference, a cause of it, or a complication of it.
+"invalid": list of the numbers of the candidates that are not a disease or condition, or that repeat an earlier candidate under another name.
+
+Put a number in at most one list, and leave out every candidate that is simply a different condition. Use empty lists when nothing applies.

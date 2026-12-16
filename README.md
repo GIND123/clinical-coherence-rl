@@ -35,6 +35,7 @@ more coherent than much larger ones.
 | Plan | **two papers** ([docs/papers.md](docs/papers.md)): a clinical evaluation of open-weight models, and the coherence-reward method |
 | Amendment 2 (Paper 1): temperature 0 on all 900 cases, contamination probe | specified and frozen ([docs/amendment_2.md](docs/amendment_2.md)); **to run on the PI's account before 18 Dec** (RUNBOOK §8b, ≈ $66) |
 | Amendment 3 (Paper 1): 150 real case reports published after the models were frozen (contamination-free) | specified, cases selected and frozen ([docs/amendment_3.md](docs/amendment_3.md)); **to run before 18 Dec** (RUNBOOK §8c, ≈ $76–90) |
+| Amendment 12 (Paper 1): repeated renderings, opinions, and vignettes built without the diagnosis | specified and frozen ([docs/amendment_12.md](docs/amendment_12.md)); **to run before 30 Dec** (RUNBOOK §00, ≈ $51, cap $56) |
 | Frozen inputs (`artifacts/frozen/`, `models.lock.yaml`) and 2,000 MedCaseReasoning training cases | in the repository |
 | OSF | **training study (Paper 2) registered 26 Nov 2026, before any training: [osf.io/4xmq7](https://osf.io/4xmq7)**. The Bedrock panel was not registered before collection (stated in [docs/preregistration.md](docs/preregistration.md)) |
 | Reward and synthetic-policy suite (Propositions 2 and 4) | done; 10/10 criteria pass |
