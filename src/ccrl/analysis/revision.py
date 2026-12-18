@@ -578,11 +578,15 @@ def predictions(T: dict[str, pd.DataFrame]) -> pd.DataFrame:
 
     def pick(t: str, **kw) -> pd.DataFrame:
         x = T[t]
+        if not len(x):                                   # a table still empty in a partial run
+            return pd.DataFrame(columns=["model_key"])
         for k, v in kw.items():
-            x = x[x[k] == v] if len(x) else x
+            x = x[x[k] == v]
         return x
 
     def num(x: pd.DataFrame, c: str) -> str:
+        if not len(x) or c not in x or "model_key" not in x:          # a table still empty in a partial run
+            return ""
         return "; ".join(f"{m} {v:.3f}" for m, v in zip(x["model_key"], x[c]))
 
     small = V.small_models()
@@ -597,7 +601,8 @@ def predictions(T: dict[str, pd.DataFrame]) -> pd.DataFrame:
             pick("variance", job="rev_repeat", metric="js", dataset="both", model_key="all")))
     e = pick("excess", job="rev_repeat", metric="js", dataset="both", model_key="all")
     add("R4", "the change of spread is below 0.02 bits for every rendering, over the five models",
-        (e["spread"].abs() < 0.02).all() if len(e) else None, "; ".join(f"{r} {x:+.3f}" for r, x in zip(e["rendering"], e["spread"])))
+        (e["spread"].abs() < 0.02).all() if len(e) else None,
+        "; ".join(f"{r} {x:+.3f}" for r, x in zip(e["rendering"], e["spread"])) if len(e) else "")
 
     def con(name: str, model: str = "all", ds: str = "both") -> pd.Series | None:
         x = pick("ensemble_contrasts", contrast=name, model_key=model, dataset=ds)

@@ -84,14 +84,17 @@ def json_objects(text: str) -> list[dict]:
 def _num(v) -> float | None:
     if isinstance(v, bool):
         return None
-    if isinstance(v, (int, float)):
-        x = float(v)
-    elif isinstance(v, str):
-        m = _NUM.match(v)
-        if not m:
+    try:
+        if isinstance(v, (int, float)):
+            x = float(v)
+        elif isinstance(v, str):
+            m = _NUM.match(v)
+            if not m:
+                return None
+            x = float(m.group(1))
+        else:
             return None
-        x = float(m.group(1))
-    else:
+    except OverflowError:       # an integer too large for a float (a real reply, 16 Dec 2026): not a number
         return None
     return x if math.isfinite(x) else None
 

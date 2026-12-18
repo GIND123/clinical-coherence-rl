@@ -233,3 +233,21 @@ def test_rehearsal(tmp_runs, capsys):
     p = pd.read_csv(t / "predictions.csv")
     assert list(p["id"]) == ["R1", "R2", "R3", "R4", "E1", "E2", "E3", "E4", "E5", "A1", "A2", "A3", "B1", "B2", "B3", "B4",
                              "B5", "B6", "K1"]
+
+
+def test_predictions_with_empty_tables():
+    """A partial run leaves some tables empty: every prediction is then untestable, not an error (16 Dec 2026)."""
+    import pandas as pd
+    from ccrl.analysis import revision as A
+    T = {k: pd.DataFrame() for k in ("variance", "excess", "ensembles", "ensemble_contrasts", "authority",
+                                      "authority_mix", "blind_prep", "blinded", "blinded_contrasts", "validity")}
+    P = A.predictions(T)
+    assert len(P) == 19 and P["holds"].isna().all()
+
+
+def test_parse_huge_integer_is_not_a_number():
+    """A reply with an integer too large for a float stopped the run of 16 Dec 2026; it is now an invalid answer."""
+    from ccrl.prompts.parse import parse_posterior
+    r = parse_posterior('{"p": {"AA": ' + "9" * 400 + ', "AB": 0}}', ["AA", "AB"])
+    assert not r.ok and "non-numeric" in r.error
+
