@@ -2,6 +2,17 @@
 
 ## 00. Last run (from 15 December 2026): `scripts/run_revision.sh`
 
+**Done.** Ran 16 to 17 December 2026 ($50.57 of the $56 cap). Archive `ccrl-revision-20261217-145815.tar.gz`; outcome
+in [docs/amendment_12.md](docs/amendment_12.md) §8 and §9. To analyse the archive again, in a copy of the workspace that
+holds the first study's ledger:
+
+```bash
+ccrl revision import --archive ccrl-revision-20261217-145815.tar.gz
+ccrl revision analyze          # tables in reports/analysis/revision/
+```
+
+The rest of §00 is kept as the instructions that were used.
+
 **What it is.** The new calls for the revision of Paper 1: repeated answers, opinions, and vignettes built without the
 diagnosis. Design and predictions: [docs/amendment_12.md](docs/amendment_12.md). Everything below §00 is finished.
 

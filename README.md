@@ -24,23 +24,22 @@ more coherent than much larger ones.
 | what | 6 open-weight models on Amazon Bedrock (Kimi K3, GLM-5, DeepSeek V3.2, Qwen3-Next-80B, gpt-oss-120b, Qwen3-32B), run **once**, archived | Qwen3-4B / 8B with LoRA: coherence-gated GRPO vs RLVR, RLCR, BCT, SFT, logit read-out |
 | data | 600 confirmatory cases (300 DDXPlus + 300 real case reports) × 10 presentations; 300-case replication sample; effort and sequential arms | DDXPlus training split (8 pathologies held out); unlabeled MedCaseReasoning cases |
 | joined by | the same frozen items: trained models enter the panel's tables (H6: trained 8B vs Qwen3-32B and the panel median) | |
-| runs on | the PI's machine, PI's AWS credentials: **finished** 25 Nov 2026 ($560 of $1,100) | a GPU workstation, starting now |
+| runs on | the PI's machine, PI's AWS credentials: **finished** 25 Nov 2026 ($560 of $1,100), later arms 27 to 29 Nov and 16 to 17 Dec 2026 | Lambda GPUs: **finished** 1 Dec 2026 |
 | start here | **[RUNBOOK.md](RUNBOOK.md)** | **[docs/training.md](docs/training.md)** |
 
-## Status (25 Nov 2026)
+## Status (18 Dec 2026)
 
 | component | state |
 |---|---|
 | **All Bedrock runs**: pilot, main panel (600 cases × 10 calls × 6 models), replication (300 new cases), `temp0`, `resample`, `sequential`, `effort_arm`, `distill`, training extraction | **done** on the PI's account ($560.02 of $1,100); archive verified; results in [docs/results_panel_main.md](docs/results_panel_main.md) and [docs/results_secondary.md](docs/results_secondary.md) |
 | Plan | **two papers** ([docs/papers.md](docs/papers.md)): a clinical evaluation of open-weight models, and the coherence-reward method |
-| Amendment 2 (Paper 1): temperature 0 on all 900 cases, contamination probe | specified and frozen ([docs/amendment_2.md](docs/amendment_2.md)); **to run on the PI's account before 18 Dec** (RUNBOOK §8b, ≈ $66) |
-| Amendment 3 (Paper 1): 150 real case reports published after the models were frozen (contamination-free) | specified, cases selected and frozen ([docs/amendment_3.md](docs/amendment_3.md)); **to run before 18 Dec** (RUNBOOK §8c, ≈ $76–90) |
-| Amendment 12 (Paper 1): repeated renderings, opinions, and vignettes built without the diagnosis | specified and frozen ([docs/amendment_12.md](docs/amendment_12.md)); **to run before 30 Dec** (RUNBOOK §00, ≈ $51, cap $56) |
+| Amendments 2, 3, 6 and 8 (Paper 1): temperature 0 on all 900 cases, contamination probe, case reports published after the freeze, answers in free text, drift | **done** 27 to 29 Nov 2026 ($196.40); results in [docs/results_final_bedrock.md](docs/results_final_bedrock.md) |
+| Amendment 12 (Paper 1): repeated renderings, opinions, and vignettes built without the diagnosis | **done** 16 to 17 Dec 2026 ($50.57 of the $56 cap); 17 of 19 predictions hold; outcome in [docs/amendment_12.md](docs/amendment_12.md) §9 |
 | Frozen inputs (`artifacts/frozen/`, `models.lock.yaml`) and 2,000 MedCaseReasoning training cases | in the repository |
 | OSF | **training study (Paper 2) registered 26 Nov 2026, before any training: [osf.io/4xmq7](https://osf.io/4xmq7)**. The Bedrock panel was not registered before collection (stated in [docs/preregistration.md](docs/preregistration.md)) |
 | Reward and synthetic-policy suite (Propositions 2 and 4) | done; 10/10 criteria pass |
-| Paper 2 decisive pair | two attempts stopped by the collapse safeguard ([docs/training_runs.md](docs/training_runs.md)); diagnosed as a readout channel plus frozen batch gates; **Amendment 4** (strict readout, team credit, informativeness guard) before the next run ([docs/amendment_4.md](docs/amendment_4.md)); estimator audit `python -m ccrl.reward.audit` |
-| Trainer, baselines, local evaluation, trained-vs-panel comparison | code done; CPU smoke-tested; GPU runs pending |
+| Paper 2 training (Lambda GPUs) | **done** 27 Nov to 1 Dec 2026: stage A, Amendments 7, 9 and 10 (third seeds, Qwen3-8B and Llama-3.2-3B, gated arms); results and the predictions checked in [docs/training_runs.md](docs/training_runs.md). The first two attempts, stopped by the collapse safeguard, led to Amendment 4 ([docs/amendment_4.md](docs/amendment_4.md)); estimator audit `python -m ccrl.reward.audit` |
+| Trainer, baselines, local evaluation, trained-vs-panel comparison | code done; used for all training runs |
 | Tests | `python -m pytest -q` (CPU, ~3 min) |
 
 **Headline.**
@@ -57,6 +56,11 @@ more coherent than much larger ones.
   then change the answer.
 - **The evidence barely moves the answer.** Averaged over the noise, removing an informative
   finding moves the answer in the right direction in only 49–60% of cases.
+- **Most of the variation is noise, not presentation** (Amendment 12). Presentation adds 3 to 11%
+  of the variation between renderings for four models and 36% for Qwen3-Next-80B. Eight answers to
+  the identical request come within about 1 point of eight different renderings.
+- **A stated opinion is followed in step with its stated reliability.** A wrong opinion is
+  followed in 13%, 41% and 79% of cases at a stated reliability of 10%, 50% and 90%.
 
 ## Quick start
 

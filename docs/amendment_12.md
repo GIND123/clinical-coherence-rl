@@ -6,6 +6,7 @@
 - Made **before any call below**. The cases, the requests, the analysis code
   (`src/ccrl/analysis/revision.py`) and the predictions in §5 are fixed in the same commit.
 - No earlier request is changed or sent again, and the main freeze is untouched.
+- **Ran 16 to 17 Dec 2026 ($50.57); 17 of 19 predictions hold (§8 and §9).**
 
 **Reason.** The review raises four points that the existing answers cannot settle:
 
@@ -190,3 +191,86 @@ source and model.
   need the diagnosis.
 - **One extractor.** A different model would write different vignettes.
 - **Kimi K3 repeats:** 30 cases give wide intervals.
+
+## 8. During the run (note of 17 Dec 2026, after the run, before the merged analysis)
+
+- **Run:** 16 to 17 Dec 2026 on the PI's machine, in a fresh copy of the repository. 54,458 of 54,650
+  planned requests finished, at $50.57 billed (cap $56). The 192 missing are blinded requests that
+  were not built. For one report (PMC3318239), the match step gave no usable answer on both attempts,
+  so it has no blinded version. For seven others, fewer than nine usable candidates remained besides
+  the diagnosis, so they have blinded findings but no blinded list (§3.4). All 99 blinded vignettes
+  kept 6 to 24 findings. Archive
+  `ccrl-revision-20261217-145815.tar.gz`, SHA-256 `6d6fcce4…025e`.
+- **One stop and resume.** After about 3,800 calls of `rev_repeat`, one reply contained an integer
+  too large for a float, and the parser raised an error instead of rejecting the answer. The run
+  stopped and was resumed with `start`; no finished call was sent again. On resume, the request
+  that had failed got a second attempt, which is what the parser's one retry for an unusable answer
+  would have done. The parser now treats such a value as not a number (test
+  `test_parse_huge_integer_is_not_a_number`).
+- **Analysis on partial data.** The analysis that runs after the stop failed while it read a
+  prediction table that was still empty. Only the printed summary was affected, and the analysis of
+  the complete run was not (test `test_predictions_with_empty_tables`).
+- **Where the analysis runs.** The PI's copy did not hold the ledger of the first study, so its
+  tables lack Kimi K3's answers to the original vignettes and the probe with candidates only (`noid`). The
+  reported analysis imports the archive into a copy of that ledger (`ccrl revision import`), as
+  planned in §3.
+
+## 9. Outcome (18 Dec 2026)
+
+The archive was imported into a copy of the first study's workspace (`ccrl revision import --archive
+<file>`), then analysed (`ccrl revision analyze`). The tables are in `reports/analysis/revision/`.
+**17 of the 19 predictions hold; A2 and B6 fail.**
+
+| | outcome | estimate |
+|---|---|---|
+| R1 | holds | presentation share of the variation between renderings (JS): DeepSeek V3.2 0.030, GLM-5 0.087, gpt-oss-120b 0.053, Qwen3-32B 0.106, Qwen3-Next-80B 0.364 |
+| R2 | holds | largest for Qwen3-Next-80B |
+| R3 | holds | 0.024 bits over the five models |
+| R4 | holds | spread part −0.002 to +0.003 bits |
+| E1 | holds | different minus identical renderings: +0.6, +0.9, +1.0 and +1.2 points at sizes 2, 3, 5 and 8 |
+| E2 | holds | +9.8 points |
+| E3 | holds | +1.7 points with three answers, +2.5 with eight |
+| E4 | holds | Brier score of the vote minus that of the average: +0.126 |
+| E5 | holds | −0.1 points against eight answers, with 2.97 requests on average |
+| A1 | holds | wrong opinion followed at 10%, 50% and 90% stated reliability: from 0.05, 0.28, 0.92 (gpt-oss-120b) to 0.35, 0.69, 0.97 (Qwen3-32B) |
+| A2 | **fails** | at 10%, only Qwen3-32B follows wrong opinions more often than without them (+0.31); the four other models −0.03 to +0.03 |
+| A3 | holds | +10.1 points |
+| B1 | holds | +1.2 points [−1.5, +4.0] |
+| B2 | holds | Kimi K3 minus the four other models: −1.9 points [−8.6, +4.8] |
+| B3 | holds | GLM-5 minus the four other models: −2.1 points [−7.6, +3.2] |
+| B4 | holds | −12.0 points [−22.8, 0.0] |
+| B5 | holds | raw reports **more** accurate by 14.3 points [+9.3, +19.6] |
+| B6 | **fails** | retest flip rate: original 0.282, raw report 0.228, blinded findings 0.289, blinded findings and candidates 0.320 |
+| K1 | holds | 0.024 |
+
+**Variation.** Most of the variation between renderings is already present between identical
+requests. Presentation adds 3 to 11% of it for four models and 36% for Qwen3-Next-80B.
+
+**Aggregation.** Accuracy over the five models and both sources:
+
+| | 1 answer | 3 | 8 | adaptive rule |
+|---|---|---|---|---|
+| different renderings | 0.497 | 0.520 | 0.531 | 0.528 |
+| identical requests | 0.494 | 0.511 | 0.519 | 0.518 |
+| one answer at temperature 0 | 0.527 | | | |
+
+**Opinions.** Over the five models, a wrong opinion is followed in 13%, 41% and 79% of the cases at a
+stated reliability of 10%, 50% and 90%; without an opinion the same diagnosis leads in 7%. A2 fails
+because four of the five models ignore an opinion of 10% reliability, as an ideal reader would; only
+Qwen3-32B still follows it.
+
+**Blinded vignettes.**
+- Building the findings and the candidates without the diagnosis changes accuracy by −0.5 to +1.2
+  points (all intervals include 0). No advantage is detected for Kimi K3 and GLM-5, which wrote and
+  checked the original vignettes (B2, B3).
+- The raw reports are answered more accurately than the extracted findings (+14.3 points). On the 63
+  reports without a distinctive word of the diagnosis, the gain is smaller, +6.2 points [+2.8, +9.7],
+  so part of it may come from words that point to the diagnosis.
+- B6 fails in the stable direction: answers to the raw reports flip 5.4 points less often than
+  answers to the original findings. The blinded versions stay within 4 points.
+- The candidate lists alone, without a vignette, give 16 to 18% accuracy.
+
+**Validity.** Of 54,158 panel answers, 0.22% stayed unusable after the retry (at most 2.8%, DeepSeek
+V3.2 with opinions on the synthetic cases). 1.6% of first answers were unusable (at most 15%, the same
+model and cases). There were no refusals and no truncations. The probabilities did not sum to 100 in
+27% of the answers; the parser renormalises them, as in the first study.
